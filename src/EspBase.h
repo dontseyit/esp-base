@@ -16,6 +16,8 @@
 #include "ChipInfo.h"
 #include "ConfigStore.h"
 #include "Console.h"
+#include "DeviceStatus.h"
+#include "ProjectSettings.h"
 #include "EspBaseConfig.h"
 #include "Keys.h"
 #include "Log.h"
@@ -46,6 +48,8 @@ class EspBase {
   WebConsole& webConsole() { return _web; }
   AsyncWebServer& web() { return _web.server(); }  // valid after begin()
 #endif
+  ProjectSettings& settings() { return _settings; }  // the project's own settings; add them after begin()
+  DeviceStatus& status() { return _status; }  // the project's values and buttons in the Device tab; add them after begin()
 #ifndef ESPBASE_NO_APPS
   AppManager& apps() { return _apps; }  // call apps().start(...) after begin() to run the registered apps
 #endif
@@ -67,7 +71,9 @@ class EspBase {
   void registerBuiltins();
   void wifiCommand(const CmdArgs& a, Print& out);
   void configCommand(const CmdArgs& a, Print& out);
-  void showConfigKey(const char* key, bool skipUnset, Print& out);
+  void showConfigKey(const EspBaseKeys::Def& def, bool skipUnset, Print& out);
+  bool setConfig(const EspBaseKeys::Def& def, const String& value, String& err);
+  void showSetting(const SettingDef& def, Print& out);
   void updateStatusLed();
 
   EspBaseConfig _cfg;
@@ -77,6 +83,8 @@ class EspBase {
 #ifndef ESPBASE_NO_WEB
   WebConsole _web;
 #endif
+  ProjectSettings _settings;
+  DeviceStatus _status;
 #ifndef ESPBASE_NO_APPS
   AppManager _apps;
 #endif

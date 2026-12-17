@@ -1,8 +1,8 @@
 {
   "name": "EspBase",
   "version": "2.0.0",
-  "description": "Common ground for ESP32 projects: WiFi with AP fallback and captive portal, browser and serial console with live logs and commands, OTA, NVS settings, logging, NTP time and an optional app framework. Arduino core 3.x.",
-  "keywords": "esp32, esp32-s3, esp32-c3, wifi, captive portal, ota, websocket, console, logging, ntp, framework",
+  "description": "A framework for ESP32 projects: WiFi with AP fallback, browser and serial console, NVS settings, OTA rollback, NTP, and an optional app framework.",
+  "keywords": "esp32, esp32-s3, esp32-c3, esp32-p4, wifi, captive portal, ota, websocket, console, logging, ntp, framework",
   "repository": {
     "type": "git",
     "url": "https://github.com/dontseyit/esp-base.git"

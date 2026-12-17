@@ -26,6 +26,17 @@ jobs:
         run: python tools/build_web.py --check
       - name: Version pins must agree
         run: python tools/check_version.py
+      # The release steps bump the version in four places; a release tag must match it too.
+      - name: Version in library.json everywhere
+        run: |
+          v=$(python -c "import json; print(json.load(open('library.json'))['version'])")
+          grep -qF "ESPBASE_VERSION \"$v\"" src/EspBaseConfig.h || { echo "::error::ESPBASE_VERSION is not $v (library.json)"; exit 1; }
+          for f in README.md docs/wiki/Getting-Started.md; do
+            grep -qF "esp-base.git#$v" "$f" || { echo "::error::$f does not pin #$v (library.json)"; exit 1; }
+          done
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$v" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match library.json $v"; exit 1
+          fi
       - name: Install PlatformIO Core
         run: pip install platformio==6.1.19
       - name: Host unit tests
@@ -38,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [esp32, esp32s3, esp32c3, esp32c6, esp32s2]
+        env: [esp32, esp32s3, esp32c3, esp32c6, esp32s2, esp32p4]
         example: [Minimal]
         include:
           # Module flags are built from the Blank sketch; Minimal needs the apps and OTA.

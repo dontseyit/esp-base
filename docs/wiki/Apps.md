@@ -6,6 +6,8 @@ Apps are how you build a product with a UI on esp-base. They separate the fundam
 
 A single purpose device does not need any of this: write it in the sketch and never call `base.apps()`. `-DESPBASE_NO_APPS` removes the framework from the build.
 
+A headless device that has no use for apps builds with `-DESPBASE_NO_APPS`. That compiles the framework out, along with `base.apps()`, the `app` command, `/api/apps` and the `boot_app` key.
+
 ## A minimal app
 
 ```cpp

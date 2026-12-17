@@ -52,12 +52,17 @@ struct EspBaseConfig {
   uint16_t httpPort = 80;
   uint8_t maxWsClients = 4;  // oldest client is dropped beyond this
   bool webUi = true;         // serve the built-in page at "/"; false = bring your own UI over the same /api and /ws
+  String consolePath = "/";  // where the page is served; empty = no page
+  String apLandingTab = "";
+  String appPage = "";
+  String appPageTitle = "App";
   String webPassword =
       "";  // page, API and POST /update password (HTTP digest, user "admin"), 8..63 chars; empty = open. Key "web_pass" overrides it.
 
   // OTA (compile out entirely with -DESPBASE_NO_OTA) ---------------------------
-  bool otaEnabled = true;   // runtime switch
-  String otaPassword = "";  // used by ArduinoOTA and as HTTP basic auth password for POST /update (user "admin")
+  bool otaEnabled = true;            // runtime switch
+  String otaPassword = "";           // used by ArduinoOTA and as HTTP basic auth password for POST /update (user "admin")
+  uint32_t otaTrialMs = 30000;       // an updated firmware that resets sooner rolls back to the previous one; 0 = kept once loop() runs
 
   // Logging ------------------------------------------------------------------
   Print* logOutput = nullptr;          // e.g. &Serial after Serial.begin(); nullptr = no serial sink

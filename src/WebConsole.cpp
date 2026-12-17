@@ -7,7 +7,9 @@
 #include <string.h>
 
 #include "EspBase.h"
+#include "DeviceStatus.h"
 #include "WebGuard.h"
+#include "ProjectSettings.h"
 #include "WifiManager.h"
 #include "web/index_html_gz.h"
 
@@ -20,6 +22,19 @@ constexpr size_t kMaxJsonBody = 1024;    // API request bodies
 constexpr uint32_t kTicketMs = 30000;    // WebSocket ticket lifetime
 constexpr uint8_t kMaxAuthFailures = 5;  // then that client's logins are refused for kLockoutMs
 constexpr uint32_t kLockoutMs = 30000;
+// POST /api/settings: all 24 settings at 255 bytes, keys included, are about
+// 6.6 KB. The server allocates the body before the login check runs.
+constexpr size_t kMaxSettingsBody = 8192;
+
+const char* kindName(SettingKind kind) {
+  switch (kind) {
+    case SettingKind::Secret: return "secret";
+    case SettingKind::Choice: return "choice";
+    case SettingKind::Number: return "number";
+    case SettingKind::Bool: return "bool";
+    default: return "text";
+  }
+}
 
 const char* const kCaptiveProbes[] = {
     "/generate_204", "/gen_204",        "/hotspot-detect.html", "/library/test/success.html", "/connecttest.txt", "/ncsi.txt",
@@ -59,7 +74,7 @@ void WebConsole::begin(EspBase& base, const String& password) {
   // so OtaUpdater repeats these checks itself.
   _server->addMiddleware([this](AsyncWebServerRequest* request, ArMiddlewareNext next) {
     const String& url = request->url();
-    const bool api = url.startsWith("/api/") || url == "/ws" || url == "/update";
+    const bool api = WebGuard::guardedPath(url.c_str());
     if (api && !trustedOrigin(request)) {
       LOG_W("web: refused %s from %s (cross-origin or foreign host \"%s\")", url.c_str(), request->client()->remoteIP().toString().c_str(),
             request->host().c_str());
@@ -67,33 +82,56 @@ void WebConsole::begin(EspBase& base, const String& password) {
       return;
     }
     // The WebSocket authenticates with a ticket instead (consumeTicket()).
-    if ((api || url == "/") && url != "/ws" && !authenticated(request)) {
+    if ((api || WebGuard::underPath(url.c_str(), _consolePath.c_str())) && url != "/ws" && !authenticated(request)) {
       requestAuth(request);
       return;
     }
     next();
   });
 
+  _appLink = !_cfg->appPage.isEmpty() && WebGuard::appPath(_cfg->appPage.c_str());
+  if (!_cfg->appPage.isEmpty() && !_appLink) {
+    LOG_E("web: appPage \"%s\" refused: the console login only covers /app/", _cfg->appPage.c_str());
+  }
+
+  // The page moves or goes, the API and /ws stay: a page of the project's own
+  // at "/" uses them, and the captive portal opens on "/". A '*' would make
+  // ESPAsyncWebServer match more paths than the login check covers.
+  _consolePath = _cfg->webUi ? _cfg->consolePath : String();
+  if (!_consolePath.isEmpty() &&
+      (!_consolePath.startsWith("/") || _consolePath.indexOf('*') >= 0 || WebGuard::guardedPath(_consolePath.c_str()))) {
+    LOG_E("web: consolePath \"%s\" refused: it must start with /, have no *, and stay out of /api/, /app/, /ws and /update",
+          _consolePath.c_str());
+    _consolePath = "";
+  }
+
   setupRoutes();
   _server->addHandler(&_ws);
   _server->begin();
-  LOG_I("web: %s on port %u, api under /api, ws at /ws", _cfg->webUi ? "console" : "api only (no page)", _cfg->httpPort);
+  if (_consolePath.isEmpty()) {
+    LOG_I("web: no console page; API and ws at /ws on port %u", _cfg->httpPort);
+  } else {
+    LOG_I("web: console at %s on port %u (page %u bytes gzipped), ws at /ws", _consolePath.c_str(), _cfg->httpPort,
+          static_cast<unsigned>(INDEX_HTML_GZ_LEN));
+  }
   if (!authRequired()) {
     LOG_W("web: no console password, anyone on the network can control this device (cfg.webPassword or \"config set web_pass\")");
+  } else if (!EspBaseKeys::validPassword(_password.length())) {
+    LOG_W("web: the console password should be 8..63 chars");
   }
 }
 
 void WebConsole::setupRoutes() {
   AsyncWebServer& s = *_server;
 
-  if (_cfg->webUi) {
-    s.on("/", HTTP_GET, [this](AsyncWebServerRequest* request) {
+  if (!_consolePath.isEmpty()) {
+    s.on(_consolePath.c_str(), HTTP_GET, [this](AsyncWebServerRequest* request) {
       // Without a password the API accepts only IP literals and our own names
       // in Host (DNS rebinding). A router's own domain, like device.lan or
       // device.fritz.box, would load the page and then fail every API call,
       // so send the browser to the address it reached us on instead.
       if (!authRequired() && !WebGuard::hostAllowed(request->host().c_str(), _wifi->hostname().c_str())) {
-        request->redirect("http://" + request->client()->localIP().toString() + "/");
+        request->redirect("http://" + request->client()->localIP().toString() + _consolePath);
         return;
       }
       const AsyncWebHeader* inm = request->getHeader("If-None-Match");
@@ -109,6 +147,118 @@ void WebConsole::setupRoutes() {
       request->send(response);
     });
   }
+  // The project's own settings (ProjectSettings.h). A Secret never carries a value.
+  s.on("/api/settings", HTTP_GET, [this](AsyncWebServerRequest* request) {
+    AsyncJsonResponse* response = new AsyncJsonResponse();
+    JsonArray list = response->getRoot().to<JsonObject>()["settings"].to<JsonArray>();
+    for (size_t i = 0; _settings != nullptr && i < _settings->count(); ++i) {
+      const SettingDef& d = *_settings->at(i);
+      JsonObject e = list.add<JsonObject>();
+      e["key"] = d.key;
+      e["label"] = d.label;
+      e["kind"] = kindName(d.kind);
+      if (d.kind != SettingKind::Secret) {
+        e["value"] = _settings->get(d.key);
+      }
+      e["set"] = _settings->isSet(d.key);
+      if (d.kind == SettingKind::Choice) {
+        JsonArray choices = e["choices"].to<JsonArray>();
+        for (const char* p = d.choices; *p != '\0';) {
+          const char* end = strchr(p, ',');
+          const size_t n = end != nullptr ? static_cast<size_t>(end - p) : strlen(p);
+          String item;
+          item.concat(p, n);
+          choices.add(item);
+          if (end == nullptr) {
+            break;
+          }
+          p = end + 1;
+        }
+      }
+      if (*d.hint != '\0') {
+        e["hint"] = d.hint;
+      }
+      e["maxLen"] = d.maxLen;
+      if (d.kind == SettingKind::Number) {
+        e["min"] = d.min;
+        e["max"] = d.max;
+        e["decimals"] = d.decimals;
+      }
+    }
+    response->setLength();
+    request->send(response);
+  });
+
+  // {"<key>": "<value>" | <number> | true | false | null, ...}: one bad pair
+  // refuses the whole request. A number or true/false counts as its JSON text,
+  // so a page of the project's own can post {"limit": 21.5, "auto": true}.
+  // null clears a value; "" clears a Text or Choice and leaves a Secret as it
+  // is (the form sends an untouched secret field empty). This runs on the web
+  // server's task: it only checks, then hands the changes to the loop task,
+  // which writes them after this answer (ProjectSettings::loop()).
+  s.on("/api/settings", HTTP_POST, [this](AsyncWebServerRequest* request, JsonVariant& json) {
+    const char* keys[ProjectSettings::kMaxSettings];
+    String values[ProjectSettings::kMaxSettings];
+    bool nulls[ProjectSettings::kMaxSettings];
+    size_t n = 0;
+    String err;
+    if (_settings == nullptr || !json.is<JsonObject>()) {
+      err = "an object of settings is required";
+    } else {
+      for (JsonPair p : json.as<JsonObject>()) {
+        const SettingDef* def = _settings->find(p.key().c_str());
+        if (def == nullptr || n >= ProjectSettings::kMaxSettings) {
+          err = String(p.key().c_str()) + ": unknown setting";
+          break;
+        }
+        const bool isNull = p.value().isNull();
+        String value;
+        if (p.value().is<const char*>()) {
+          value = p.value().as<const char*>();
+        } else if (p.value().is<bool>()) {
+          value = p.value().as<bool>() ? "true" : "false";
+        } else if (p.value().is<double>()) {
+          serializeJson(p.value(), value);
+        } else if (!isNull) {
+          err = String(def->key) + ": must be text, a number, true or false";
+          break;
+        }
+        if (!isNull && value.isEmpty() && def->kind == SettingKind::Secret) {
+          continue;
+        }
+        const bool clear = isNull || value.isEmpty();
+        if (!clear && !_settings->check(def->key, value, err)) {
+          break;
+        }
+        keys[n] = def->key;
+        values[n] = value;
+        nulls[n] = clear;
+        ++n;
+      }
+    }
+    if (!err.isEmpty()) {
+      JsonDocument doc;
+      doc["ok"] = false;
+      doc["error"] = err;
+      String body;
+      serializeJson(doc, body);
+      request->send(400, "application/json", body);
+    } else if (n > 0 && !_settings->queue(keys, values, nulls, n)) {
+      request->send(503, "application/json", "{\"ok\":false,\"error\":\"busy\"}");
+    } else {
+      request->send(200, "application/json", "{\"ok\":true}");
+    }
+  }).setMaxContentLength(kMaxSettingsBody);
+
+  s.on("/api/status", HTTP_GET, [this](AsyncWebServerRequest* request) {
+    AsyncJsonResponse* response = new AsyncJsonResponse();
+    JsonObject root = response->getRoot().to<JsonObject>();
+    if (_status != nullptr) {
+      _status->writeJson(root);
+    }
+    response->setLength();
+    request->send(response);
+  });
 
   s.on("/api/info", HTTP_GET, [this](AsyncWebServerRequest* request) {
     AsyncJsonResponse* response = new AsyncJsonResponse();
@@ -211,7 +361,7 @@ void WebConsole::setupRoutes() {
     if (slot >= 1 && slot <= WifiManager::kMaxSlots && _wifi->removeCredentials(static_cast<uint8_t>(slot))) {
       request->send(200, "application/json", "{\"ok\":true}");
     } else {
-      request->send(400, "application/json", "{\"ok\":false,\"error\":\"slot 1..5 required\"}");
+      request->send(400, "application/json", String("{\"ok\":false,\"error\":\"slot 1..") + WifiManager::kMaxSlots + " required\"}");
     }
   });
 

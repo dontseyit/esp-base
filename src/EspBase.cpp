@@ -5,17 +5,10 @@
 #include <esp_system.h>
 #include <time.h>
 
+#include "WebGuard.h"
+
 namespace espbase {
 namespace {
-bool knownKey(const String& key) {
-  for (const char* const* k = Keys::All; *k != nullptr; ++k) {
-    if (key == *k) {
-      return true;
-    }
-  }
-  return false;
-}
-
 // Network slot (1..) of a sta*_ssid / sta*_pass key, 0 for any other key.
 uint8_t slotOf(const char* key) {
   uint8_t slot = 0;
@@ -81,9 +74,11 @@ bool EspBase::begin(const EspBaseConfig& cfg) {
 
   Log.begin(_cfg.logBufferBytes, _cfg.logOutput);
   Log.setLevel(_cfg.logLevel);
-  _store.begin(Keys::Namespace);
-  if (_store.has(Keys::LogLevelKey)) {
-    const uint8_t lvl = _store.getUChar(Keys::LogLevelKey, static_cast<uint8_t>(_cfg.logLevel));
+  _store.begin(EspBaseKeys::Namespace);
+  _settings.begin(_store);
+  _status.begin();
+  if (_store.has(EspBaseKeys::LogLevelKey)) {
+    const uint8_t lvl = _store.getUChar(EspBaseKeys::LogLevelKey, static_cast<uint8_t>(_cfg.logLevel));
     if (lvl <= static_cast<uint8_t>(LogLevel::Debug)) {
       Log.setLevel(static_cast<LogLevel>(lvl));
     }
@@ -103,6 +98,8 @@ bool EspBase::begin(const EspBaseConfig& cfg) {
   _wifi.begin(_cfg, _store);
   registerBuiltins();
 #ifndef ESPBASE_NO_WEB
+  _web.attachSettings(_settings);
+  _web.attachStatus(_status);
   _web.begin(*this, _store.getString(Keys::WebPass, _cfg.webPassword));
 #endif
 #ifndef ESPBASE_NO_OTA
@@ -110,6 +107,7 @@ bool EspBase::begin(const EspBaseConfig& cfg) {
 #ifndef ESPBASE_NO_WEB
   _ota.serveUploads(_web);
 #endif
+  _cfg.otaEnabled = _ota.enabled();
   _wifi.onConnected([this]() { _ota.onNetworkUp(_wifi.mdnsRunning()); });
   _wifi.onApStarted([this]() { _ota.onNetworkUp(_wifi.mdnsRunning()); });
 #endif
@@ -133,6 +131,7 @@ void EspBase::loop() {
     return;
   }
   _wifi.loop();
+  _settings.loop();
 #ifndef ESPBASE_NO_WEB
   _web.loop();
 #endif
@@ -152,6 +151,9 @@ void EspBase::loop() {
 }
 
 void EspBase::reboot(uint32_t delayMs) {
+#ifndef ESPBASE_NO_OTA
+  _ota.keep();  // a requested restart is not a failed trial
+#endif
   _rebootAt = millis() + (delayMs == 0 ? 1 : delayMs);
 }
 
@@ -221,6 +223,18 @@ void EspBase::writeInfo(JsonObject o) {
   o["core"] = ESP_ARDUINO_VERSION_STR;
   o["idf"] = ESP.getSdkVersion();
   o["reset"] = resetReasonName(esp_reset_reason());
+  const WifiState state = _wifi.state();
+  if ((state == WifiState::ApFallback || state == WifiState::ApOnly) &&
+      (_cfg.apLandingTab == "wifi" ||
+       (_cfg.apLandingTab == "settings" && _settings.count() > 0) ||
+       (_cfg.apLandingTab == "device" && !_status.empty()))) {
+    o["landing"] = _cfg.apLandingTab;
+  }
+  if (!_cfg.appPage.isEmpty() && WebGuard::appPath(_cfg.appPage.c_str())) {
+    JsonObject app = o["app"].to<JsonObject>();
+    app["path"] = _cfg.appPage;
+    app["title"] = _cfg.appPageTitle.isEmpty() ? String("App") : _cfg.appPageTitle;
+  }
 #ifdef ESPBASE_NO_OTA
   o["ota"] = false;
 #else
@@ -233,7 +247,20 @@ void EspBase::writeInfo(JsonObject o) {
 }
 
 void EspBase::registerBuiltins() {
-  _console.addCommand("help", [this](const CmdArgs&, Print& out) { _console.printHelp(out); }, "list commands");
+  _console.addCommand(
+      "settings",
+      [this](const CmdArgs&, Print& out) {
+        if (_settings.count() == 0) {
+          out.println("the project defines no settings");
+        }
+        for (size_t i = 0; i < _settings.count(); ++i) {
+          showSetting(*_settings.at(i), out);
+        }
+      },
+      "the project's own settings (change them with: config set <key> <value>)");
+
+  _console.addCommand(
+      "help", [this](const CmdArgs&, Print& out) { _console.printHelp(out); }, "list commands");
 
   _console.addCommand(
       "info",
@@ -299,14 +326,12 @@ void EspBase::registerBuiltins() {
             out.printf("log level: %s\r\n", LogClass::levelName(Log.level()));
             return;
           }
-          LogLevel lvl;
-          if (!LogClass::parseLevel(a[1].c_str(), lvl)) {
-            out.println("usage: log level e|w|i|d");
-            return;
+          String err;
+          if (setConfig(*EspBaseKeys::find(EspBaseKeys::LogLevelKey), a[1], err)) {
+            out.printf("log level set to %s (persisted)\r\n", LogClass::levelName(Log.level()));
+          } else {
+            out.println(err);
           }
-          Log.setLevel(lvl);
-          _store.setUChar(Keys::LogLevelKey, static_cast<uint8_t>(lvl));
-          out.printf("log level set to %s (persisted)\r\n", LogClass::levelName(lvl));
         } else if (a.is(0, "dump")) {
           Log.dump(out);
         } else {
@@ -378,26 +403,84 @@ void EspBase::wifiCommand(const CmdArgs& a, Print& out) {
   }
 }
 
-void EspBase::showConfigKey(const char* key, bool skipUnset, Print& out) {
+void EspBase::showConfigKey(const EspBaseKeys::Def& def, bool skipUnset, Print& out) {
+  using EspBaseKeys::Type;
+  const char* key = def.key;
   if (!_store.has(key)) {
     if (!skipUnset) {
       out.printf("  %-14s (unset)\r\n", key);
     }
-  } else if (strcmp(key, Keys::LogLevelKey) == 0) {
+  } else if (def.type == Type::Level) {
     out.printf("  %-14s %s\r\n", key, LogClass::levelName(static_cast<LogLevel>(_store.getUChar(key))));
-  } else if (strcmp(key, Keys::StaTimeout) == 0 || strcmp(key, Keys::ReconnTimeout) == 0 || strcmp(key, Keys::ApRetry) == 0) {
+  } else if (def.type == Type::Ms) {
     out.printf("  %-14s %ld ms\r\n", key, static_cast<long>(_store.getInt(key)));
-  } else if (Keys::isSecret(key)) {
+  } else if (def.type == Type::Secret) {
     out.printf("  %-14s ******** (%u chars)\r\n", key, static_cast<unsigned>(_store.getString(key).length()));
   } else {
     out.printf("  %-14s %s\r\n", key, _store.getString(key).c_str());
   }
 }
 
+// "config set" of a library key. The module that owns the key checks, stores
+// and applies the value; EspBase owns the rest.
+bool EspBase::setConfig(const EspBaseKeys::Def& def, const String& value, String& err) {
+  using EspBaseKeys::Owner;
+  using EspBaseKeys::Type;
+  if (def.owner == Owner::Wifi) {
+    return _wifi.applySetting(def.key, value, err);
+  }
+#ifndef ESPBASE_NO_APPS
+  if (def.owner == Owner::Apps) {
+    return _apps.applySetting(def.key, value, err);
+  }
+#endif
+  bool ok = false;
+  if (def.type == Type::Level) {
+    LogLevel lvl;
+    if (!LogClass::parseLevel(value.c_str(), lvl)) {
+      err = String(def.key) + " must be one of e w i d";
+      return false;
+    }
+    Log.setLevel(lvl);
+    ok = _store.setUChar(def.key, static_cast<uint8_t>(lvl));
+  } else if (def.type == Type::Secret) {
+    if (!EspBaseKeys::validPassword(value.length())) {
+      err = String(def.key) + " must be empty or 8..63 chars";
+      return false;
+    }
+    ok = _store.setString(def.key, value);
+  } else if (def.type == Type::Text) {
+    if (strcmp(def.key, EspBaseKeys::Hostname) == 0 && !validHostname(value)) {
+      err = "hostname must be 1..32 letters, digits or '-', not starting or ending with '-'";
+      return false;
+    }
+    ok = _store.setString(def.key, value);
+  } else {
+    err = String(def.key) + ": EspBase has no check for this type";  // a range belongs to the module that owns it
+    return false;
+  }
+  if (!ok) {
+    err = "write failed";
+  }
+  return ok;
+}
+
+// One line for a project setting. A Secret never shows its value.
+void EspBase::showSetting(const SettingDef& def, Print& out) {
+  if (def.kind == SettingKind::Secret) {
+    out.printf("  %-14s %s\r\n", def.key, _settings.isSet(def.key) ? "(set)" : "(not set)");
+  } else {
+    out.printf("  %-14s %s\r\n", def.key, _settings.get(def.key).c_str());
+  }
+}
+
 void EspBase::configCommand(const CmdArgs& a, Print& out) {
   if (!a.has(0) || a.is(0, "list")) {
-    for (const char* const* k = Keys::All; *k != nullptr; ++k) {
-      showConfigKey(*k, slotOf(*k) > 1, out);  // unset backup slots are noise
+    for (const EspBaseKeys::Def* d = EspBaseKeys::Defs; d->key != nullptr; ++d) {
+      showConfigKey(*d, slotOf(d->key) > 1, out);  // unset backup slots are noise
+    }
+    for (size_t i = 0; i < _settings.count(); ++i) {
+      showSetting(*_settings.at(i), out);
     }
     out.printf("  (namespace \"%s\", %u free entries)\r\n", _store.ns(), static_cast<unsigned>(_store.freeEntries()));
     return;
@@ -406,50 +489,42 @@ void EspBase::configCommand(const CmdArgs& a, Print& out) {
     out.println("usage: config list | config get <key> | config set <key> <value>");
     return;
   }
+  if (a.is(0, "set") && a.has(3)) {  // else every word after the first would be dropped
+    out.println("one value only: quote one with spaces, config set <key> \"<value>\"");
+    return;
+  }
   const String& key = a[1];
-  if (!knownKey(key)) {
+  if (const SettingDef* def = _settings.find(key.c_str())) {  // a project setting
+    if (a.is(0, "get")) {
+      showSetting(*def, out);
+    } else if (a[2].isEmpty()) {
+      out.printf(_settings.clear(def->key) ? "%s cleared\r\n" : "%s: clear failed\r\n", def->key);
+    } else {
+      String err;
+      if (_settings.set(def->key, a[2], err)) {
+        out.printf("%s saved\r\n", def->key);
+      } else {
+        out.println(err);
+      }
+    }
+    return;
+  }
+  const EspBaseKeys::Def* entry = EspBaseKeys::find(key.c_str());
+  if (entry == nullptr) {
     out.println("unknown key (see: config list)");
     return;
   }
   if (a.is(0, "get")) {
-    showConfigKey(key.c_str(), false, out);
+    showConfigKey(*entry, false, out);
     return;
   }
-
-  const String& value = a[2];
-  if (key == Keys::LogLevelKey) {
-    LogLevel lvl;
-    if (LogClass::parseLevel(value.c_str(), lvl)) {
-      Log.setLevel(lvl);
-      _store.setUChar(Keys::LogLevelKey, static_cast<uint8_t>(lvl));
-      out.printf("log level set to %s\r\n", LogClass::levelName(lvl));
-    } else {
-      out.println("log_lvl must be one of e w i d");
-    }
-  } else if (key == Keys::Hostname) {
-    if (!validHostname(value)) {
-      out.println("hostname must be 1..32 letters, digits or '-', not starting or ending with '-'");
-    } else if (_store.setString(key.c_str(), value)) {
-      out.println("hostname saved (takes effect after reboot)");
-    } else {
-      out.println("write failed");
-    }
-  } else if (key == Keys::ApPass || key == Keys::WebPass) {
-    if (!value.isEmpty() && (value.length() < 8 || value.length() > 63)) {
-      out.printf("%s must be empty or 8..63 chars\r\n", key.c_str());
-    } else if (_store.setString(key.c_str(), value)) {
-      out.printf("%s saved (takes effect after reboot)\r\n", key.c_str());
-    } else {
-      out.println("write failed");
-    }
+  String err;
+  if (!setConfig(*entry, a[2], err)) {
+    out.println(err);
+  } else if (entry->atReboot) {
+    out.printf("%s saved (takes effect after reboot)\r\n", entry->key);
   } else {
-    // wifi_mode, timeouts and network slots: validated and applied live by WifiManager
-    String err;
-    if (_wifi.applySetting(key.c_str(), value, err)) {
-      out.printf("%s saved%s\r\n", key.c_str(), slotOf(key.c_str()) > 0 ? " (use \"wifi reconnect\" or \"wifi set\" to connect now)" : "");
-    } else {
-      out.println(err);
-    }
+    out.printf("%s saved%s\r\n", entry->key, slotOf(entry->key) > 0 ? " (use \"wifi reconnect\" or \"wifi set\" to connect now)" : "");
   }
 }
 

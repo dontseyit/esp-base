@@ -10,11 +10,11 @@ This page is for working on esp-base itself. [CONTRIBUTING.md](../../CONTRIBUTIN
 src/                  the library (namespace espbase)
 src/web/              generated page header, committed
 webui/                index.html, app.js, style.css
-tools/build_web.py    webui/ -> src/web/index_html_gz.h
-tools/check_version.py  every version pin must agree
-test/                 host unit tests (pio test -e native) and the Arduino shim they build against
-examples/Blank/       project template: platformio.ini and a ten line sketch
-examples/Minimal/     the app framework: text Frame, launcher, clock, dialog, service
+tools/build_web.py     webui/ -> src/web/index_html_gz.h
+tools/check_version.py every version pin must agree
+test/                  host unit tests (pio test -e native), using test/shim and test/fakes
+examples/Blank/        project template: platformio.ini and a ten line sketch
+examples/Minimal/      app framework: text Frame, launcher, clock, dialog, service
 docs/wiki/            this wiki
 .github/workflows/    CI
 platformio.ini        builds the examples against the library for every target
@@ -25,7 +25,7 @@ library.json          PlatformIO manifest; library.properties is the Arduino one
 
 ```sh
 pio run                                   # tier 1: esp32, esp32s3, esp32c3, examples/Minimal
-pio run -e esp32c6 -e esp32s2             # tier 2
+pio run -e esp32c6 -e esp32s2 -e esp32p4  # tier 2
 pio run -e esp32s3 -t upload -t monitor
 PLATFORMIO_SRC_DIR=examples/Blank pio run -e esp32-lean -e esp32c3-noweb   # module flags, from the Blank sketch
 pio test -e native                        # host unit tests
@@ -35,11 +35,11 @@ pio test -e native                        # host unit tests
 
 To try the template as a consumer would, copy `examples/Blank` somewhere and change its `lib_deps` to `symlink:///path/to/esp-base`.
 
-Before a release, check on each tier 1 board: the AP appears when no network is reachable, the captive portal opens, `wifi set` connects without a reboot, the device reconnects after a router power cycle, `time` shows the clock after the first connection, four console clients work at once, free heap is stable after an hour of logging, espota and browser OTA both succeed, and a wrong OTA password is rejected.
+Before a release, check on each tier 1 board: the AP appears when no network is reachable, the captive portal opens, `wifi set` connects without a reboot, the device reconnects after a router power cycle, `time` shows the clock after the first connection, four console clients work at once, free heap is stable after an hour of logging, espota and browser OTA both succeed, a wrong OTA password is rejected, and an update that crashes in `setup()` rolls back.
 
 ## Tests
 
-`pio test -e native` builds each `test/test_*` folder on the host. The tests include the library source they exercise directly (`#include "../../src/Console.cpp"`), and `test/shim/` provides the `String`, `Print`, `Stream`, `millis()` and FreeRTOS stand-ins they need. Covered: the request checks (`WebGuard.h`), the command parser and registry (`Console`), the log ring buffer (`Log`), the persisted key helpers (`Keys`) and the app registry. The WiFi state machine, the web server and the app manager depend on the radio, the TCP stack and FreeRTOS queues and are checked on hardware with the list above.
+`pio test -e native` builds each `test/test_*` folder on the host. The tests include the library source they exercise directly. `test/shim/` supplies Arduino and FreeRTOS stand-ins for host tests; `test/fakes/` also models the Arduino core and WiFi driver so `WifiManager.cpp` is tested unchanged. Coverage includes request checks, command parsing and registry, logging, key helpers, project settings, the app registry and WiFi state transitions. The web server and app manager are checked on hardware.
 
 A new pure function goes into a file without Arduino includes when it can (`Keys.cpp`, `WebGuard.h`), and gets a test.
 
@@ -60,16 +60,16 @@ A new pure function goes into a file without Arduino includes when it can (`Keys
 | Job | Does |
 | --- | --- |
 | checks | `build_web.py --check`, `check_version.py` and the host unit tests |
-| build | `examples/Minimal` on all five targets, `examples/Blank` with `ESPBASE_NO_OTA ESPBASE_NO_APPS ESPBASE_LOG_MAX_LEVEL=2` and with `ESPBASE_NO_WEB ESPBASE_NO_APPS`; fails on any compiler warning from `src/` or `examples/` |
+| build | `examples/Minimal` on all six chip targets, `examples/Blank` with `ESPBASE_NO_OTA ESPBASE_NO_APPS ESPBASE_LOG_MAX_LEVEL=2` and with `ESPBASE_NO_WEB ESPBASE_NO_APPS`; fails on any compiler warning from `src/` or `examples/` |
 | release | on `X.Y.Z` tags, attaches the example binaries to the GitHub release |
 
-Actions are pinned to commit SHAs, the default token is read-only, and PlatformIO and the platform are pinned to fixed versions.
+Actions are pinned to commit SHAs, which Dependabot updates once a month (`.github/dependabot.yml`). The default token is read-only, and PlatformIO and the platform are pinned to fixed versions.
 
 ## Extending the library
 
 - A new module is a class with `begin()` and `loop()`. Make it a member of `EspBase`, start it in `EspBase::begin()`, call it from `EspBase::loop()` and expose it through an accessor. If a project could reasonably not want it, give it an `ESPBASE_NO_x` switch and a CI build.
 - Work that arrives from other tasks goes through a queue or a flag; only the loop task changes state.
-- A new persisted key goes into `Keys.h` and into `All[]` in `Keys.cpp`, so `config list|get|set` know it. Keys are 15 characters max, and a test in `test/test_keys` checks that.
+- A new persisted key gets its name and type, owner, and reboot policy in `Keys.h` and `Defs[]` in `Keys.cpp`. Keys are 15 characters max; `test/test_config_keys` checks the table and helpers.
 - A chip difference becomes a function in `ChipInfo.h`. There is no `#if` on targets anywhere else.
 - Commands are registered in `EspBase::registerBuiltins()` or in the module's `begin()`, on `Console`, never on the web side.
 - Everything is in `namespace espbase`. Macros stay global and carry the `ESPBASE_` or `LOG_` prefix.
@@ -89,4 +89,4 @@ Actions are pinned to commit SHAs, the default token is read-only, and PlatformI
 
 The project uses semantic versioning. The public API is the headers, the persisted NVS keys, the console commands, the HTTP routes and the WebSocket message shapes. Adding a config field with a default, a command, a route or a JSON field is a minor release. Renaming or removing any of those, changing a default that alters behaviour, or changing a persisted key is a major release. Fixes are patch releases. When a name must go, keep the old one for one minor release marked `[[deprecated]]`.
 
-To release: bump the version in `library.json`, `library.properties`, `ESPBASE_VERSION` in `EspBaseConfig.h`, and the pinned tag in `README.md`, `docs/wiki/Getting-Started.md` and `examples/Blank/platformio.ini`; add the `CHANGELOG.md` entry; run `python tools/check_version.py`; push; then publish a GitHub release with the new tag `X.Y.Z` (no `v`) on that commit. The tag starts the release job, which attaches the example binaries; the notes written when publishing are kept. Consumers pin the tag in `lib_deps`.
+To release: bump the version in `library.json`, `library.properties`, `ESPBASE_VERSION` in `EspBaseConfig.h`, and the pinned tags in `README.md`, `docs/wiki/Getting-Started.md` and `examples/Blank/platformio.ini`; update `CHANGELOG.md`; run `python tools/check_version.py`; then publish a GitHub release with the matching `X.Y.Z` tag (no `v`). CI checks the tag and pins and attaches the example binaries. Consumers pin the tag in `lib_deps`.

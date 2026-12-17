@@ -4,13 +4,14 @@ Common ground for ESP32 projects. A fresh ESP32, ESP32-S3 or ESP32-C3 board gets
 
 - WiFi station with AP fallback and captive portal, up to five stored networks, three radio modes and mDNS.
 - A console on the serial port and in the browser: live logs, commands, WiFi setup and firmware upload.
-- OTA updates through espota or the browser, with optional passwords.
-- Persistent settings in NVS, structured logging with a ring buffer, NTP time.
+- OTA updates through espota or the browser, with optional passwords and rollback after a failed trial boot.
+- Persistent settings in NVS, structured logging with a ring buffer, NTP time, and project-defined settings in the browser.
+- A Device tab for project values and buttons, and a link to a project page under `/app/`, behind the same login.
 - An optional app framework with a navigation stack for building the product on top.
 
 esp-base is a framework rather than a library: it owns the boot sequence, the loop, the WiFi driver, the web server and the console, and your project plugs in through a config struct, callbacks, commands, routes and apps. Pins, display, input, partitions and USB flags stay with your project. Everything lives in the `espbase` namespace, and each optional module has a compile-time switch.
 
-The same code builds for ESP32, ESP32-S3 and ESP32-C3 (hardware tested) and for ESP32-C6 and ESP32-S2 (build tested).
+The same code builds for ESP32, ESP32-S3 and ESP32-C3 (hardware tested) and for ESP32-C6, ESP32-S2 and ESP32-P4 (build tested). On the P4, WiFi is provided by a second chip (ESP-Hosted).
 
 ## Documentation
 
@@ -98,7 +99,9 @@ The web interface has no TLS. Set `webPassword`, `otaPassword` and `apPassword` 
 ## Development
 
 ```sh
-pio run                                   # examples/Minimal for the tier 1 targets
+pio run                                   # examples/Minimal for tier 1 targets
+pio run -e esp32c6 -e esp32s2 -e esp32p4 # tier 2
+PLATFORMIO_SRC_DIR=examples/Blank pio run -e esp32-lean -e esp32c3-noweb
 pio test -e native                        # host unit tests
 python tools/build_web.py --check         # generated web header matches webui/
 python tools/check_version.py             # every version pin agrees

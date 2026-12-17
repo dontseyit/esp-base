@@ -12,19 +12,22 @@ esp-base is a framework: it owns the boot sequence, the loop and the device-wide
 | `Log` | `LOG_x` macros, serial sink, ring buffer. | `Log.*` | |
 | `ConfigStore`, `Keys` | Mutex protected wrapper over `Preferences` (NVS); the persisted key names. | `ConfigStore.*`, `Keys.*` | |
 | `Console` | Command registry: `addCommand()`, `execute()`, `poll(Serial)`. | `Console.*` | |
+| `ProjectSettings` | Project-defined settings, persisted through `ConfigStore`, with task-safe updates and change callbacks. | `ProjectSettings.*`, `SettingsCheck.h` | |
+| `DeviceStatus` | Project values and buttons shown in the Device tab. | `DeviceStatus.*` | |
 | `WifiManager` | Radio modes, stored networks, state machine, AP with captive DNS, mDNS, scan. | `WifiManager.*` | |
 | `WebConsole` | HTTP server, WebSocket, `/api` routes, embedded page, login. | `WebConsole.*`, `web/index_html_gz.h` | `ESPBASE_NO_WEB` |
-| `OtaUpdater` | ArduinoOTA and, with the web console, `POST /update`. | `OtaUpdater.*` | `ESPBASE_NO_OTA` |
+| `OtaUpdater` | ArduinoOTA, browser uploads, and rollback protection for trial firmware. | `OtaUpdater.*` | `ESPBASE_NO_OTA` |
 | `AppRegistry`, `AppManager` | App registration, lifecycle, scheduling, navigation. | `App.h`, `AppRegistry.cpp`, `AppManager.*` | `ESPBASE_NO_APPS` |
 | `ChipInfo` | The only place with `SOC_*` and `CONFIG_IDF_TARGET` checks. | `ChipInfo.h` | |
 
-Reach them through `base.console()`, `base.wifi()`, `base.config()`, `base.web()` (the `AsyncWebServer`), `base.webConsole()`, `base.apps()` and `base.ota()`.
+Reach them through `base.console()`, `base.wifi()`, `base.config()`, `base.web()` (the `AsyncWebServer`), `base.webConsole()`, `base.settings()`, `base.status()`, `base.apps()` and `base.ota()`.
 
 `ChipInfo` is usable from project code too:
 
 ```cpp
 ChipInfo::cores();      // 1 or 2
 ChipInfo::hasBle();     // SOC_BLE_SUPPORTED
+ChipInfo::hasOwnWifi(); // SOC_WIFI_SUPPORTED: false where WiFi is a second chip (ESP32-P4)
 ChipInfo::hasUsbCdc();  // USB Serial/JTAG or USB OTG present
 ChipInfo::name();       // "esp32s3"
 ChipInfo::appCore();    // core the Arduino loop runs on: 1 on dual core, 0 on single core
@@ -65,19 +68,20 @@ What this means for your code:
 - Console commands run on the loop task, whether they came from Serial or the browser. They may call any library API.
 - HTTP handlers run on the async_tcp task. Keep them short and never block. For anything that changes device state, set a flag or push to a queue and act on it in `loop()`, the way the built-in routes do.
 - `LOG_x` is safe from any task because logging never touches the network stack. It is not allowed from an ISR.
-- Every route under `/api/`, plus `/ws` and `/update`, passes the origin check and, with a password, the login before its handler runs. Put routes that change state under `/api/`.
+- Every route under `/api/` and `/app/`, plus `/ws` and `/update`, passes the origin check and, with a password, the login before its handler runs. Put routes that change state under `/api/` and pages of your own under `/app/`.
 
 ## One loop iteration
 
 `base.loop()` runs these in order, and none of them waits:
 
 1. `WifiManager` starts the driver on the first call, drains WiFi events, applies queued credential and setting changes, runs its timers.
-2. `WebConsole` handles WebSocket connects, runs pending commands, streams new log lines, drops the oldest client beyond the limit.
-3. `AppManager` delivers input, ticks apps, draws, applies one navigation transition, checks the idle timeout.
-4. `OtaUpdater` runs `ArduinoOTA.handle()` and reboots after a finished web upload.
-5. Status LED and any scheduled reboot.
+2. `ProjectSettings` applies the changes the web server handed over and runs the change callbacks.
+3. `WebConsole` handles WebSocket connects, runs pending commands, streams new log lines, drops the oldest client beyond the limit.
+4. `AppManager` delivers input, ticks apps, draws, applies one navigation transition, checks the idle timeout.
+5. `OtaUpdater` keeps an updated firmware once its trial is over, runs `ArduinoOTA.handle()` and reboots after a finished web upload.
+6. Status LED and any scheduled reboot.
 
-`begin()` returns within a few milliseconds. The WiFi driver starts on the first `loop()` call. `base.console().poll(Serial)` is the project's call, after `base.loop()`.
+`begin()` returns within a few milliseconds. The WiFi driver starts on the first `loop()` call. Where WiFi is a second chip, that call can take about 2 s while the other chip starts. Call `base.console().poll(Serial)` after `base.loop()`.
 
 ## Rules
 
@@ -96,15 +100,25 @@ Measured on the bundled examples:
 
 | Item | Size |
 | --- | --- |
-| Static RAM | 45 to 56 KB depending on the chip |
-| Flash, `examples/Minimal` | 1.12 MB (S2) to 1.26 MB (C6) |
+| Static RAM | 39 to 54 KB depending on the chip |
+| Flash (`firmware.bin`) | 1.08 to 1.27 MB |
+| Web page | about 9 KB gzipped, budget 20 KB |
 | Flash saved by `ESPBASE_NO_WEB` | about 120 KB |
-| Flash saved by `ESPBASE_NO_OTA` and `ESPBASE_NO_APPS` together | about 45 KB |
-| Web page | about 6 KB gzipped, budget 20 KB |
 | Log ring | 4 KB (`logBufferBytes`) |
 | WebSocket clients | 4 (`maxWsClients`) |
 
-Most of the flash is the core's WiFi stack; the library and its web server are a modest share of it. A 4 MB part with two OTA slots leaves about 600 KB per slot for the project.
+Most of the flash is the Arduino core and its WiFi stack. A sketch that only calls `WiFi.begin()` is already 0.78 to 0.94 MB on the same platform. The example adds 0.29 to 0.35 MB to that (ESP32 / ESP32-C6):
+
+| Part | Adds |
+| --- | --- |
+| esp-base's own code, the page included | 81 / 95 KB |
+| ESPAsyncWebServer and AsyncTCP | 66 / 77 KB |
+| String literals of everything in this table | 32 / 38 KB |
+| mDNS | 30 / 36 KB |
+| OTA: ArduinoOTA with its Hash library, Update | 20 / 24 KB |
+| Arduino network classes, lwIP, captive DNS, Preferences, the example sketch | 63 / 77 KB |
+
+`-DESPBASE_NO_APPS -DESPBASE_NO_OTA` removes about 50 KB. Partition choices are in [Getting started](Getting-Started.md#partition-table).
 
 ## Design decisions
 

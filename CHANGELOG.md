@@ -48,6 +48,65 @@ makes every optional part optional. Existing projects need the migration steps b
 ### Fixed
 
 - `espota` and `POST /update` each warn separately when they run without a password, so the warning matches what is actually enabled.
+## [1.5.0] - 2026-11-26
+
+### Changed
+
+- A console password (`webPassword` or `web_pass`) outside 8..63 characters logs a warning at boot. It is still used.
+- `config set log_lvl` answers `log_lvl saved`, like every other key, and `log level` with a bad level answers `log_lvl must be one of e w i d`.
+- For code that used them: `EspBaseKeys::All[]` and `EspBaseKeys::isSecret()` are gone. `EspBaseKeys::Defs[]` lists every library key with its type, and `EspBaseKeys::find()` looks one up.
+
+### Fixed
+
+- `config set boot_app <id>` was refused with "not a wifi setting". It now takes a registered app's id, and `""` clears it.
+
+- `POST /api/settings` refused a save of many long settings at once: bodies were capped at 4 KB, and a project's 24 settings at 255 bytes need about 6.6 KB. The cap is now 8 KB.
+- `tools/build_web.py` failed with a `TypeError` on Python 3.9, the `python3` that ships with macOS.
+- `WifiManager::staSsid()`, and with it `wifi.ssid` in `/api/info` and `/api/wifi`, read the network list while the loop task rewrote it, and could return a garbled name. It now reads the attempt's network from `ConfigStore`. Until the first connection attempt it is empty instead of naming the first stored network, so it stays empty on a device that boots in mode `ap`.
+
+## [1.4.0] - 2026-11-26
+
+### Added
+
+- `-DESPBASE_NO_APPS` compiles the app framework out for headless devices, along with `base.apps()`, the `app` command, `/api/apps` and the `boot_app` key. It saves about 13 KB of flash on the bundled example.
+- The `esp32-lean` build env, built by CI, sets `ESPBASE_NO_APPS` and `ESPBASE_NO_OTA` so both flags stay buildable.
+- `DeviceStatus`, reached through `base.status()`: the project's own values and buttons, shown in a **Device** tab of the page (`GET /api/status`). `set()` works from any task, and a button runs a console command. `apLandingTab` accepts `"device"`.
+- `SettingKind::Number` (with `min`, `max` and `decimals`) and `SettingKind::Bool` for a project's settings, with `getInt()`, `getFloat()` and `getBool()`. The page shows a number field and a checkbox, and `POST /api/settings` also accepts JSON numbers and `true`/`false`.
+- `EspBaseConfig::consolePath`: where the console page is served, `/` by default. Another path frees `/` for a portal of the project's own, and `""` serves no page. The API and `/ws` stay either way.
+- `EspBaseConfig::appPage` and `appPageTitle`: a page of the project's own under `/app/`, linked from the tab bar.
+- Host tests of the WiFi state machine (`test/test_wifi_manager`): `WifiManager.cpp` is compiled unchanged against stand-ins for the Arduino core and the WiFi driver (`test/fakes`), and 17 tests play the network. They cover about 83% of its lines.
+- `EspBaseConfig::otaTrialMs` (30 s): a firmware written by OTA boots on trial, and the bootloader returns to the previous firmware if it resets before the trial ends. `base.reboot()` and `OtaUpdater::keep()` end the trial early.
+
+### Changed
+
+- Routes under `/app/` now pass the origin check and, with a password, the console login, like `/api/`.
+- On a partition table with one app slot (`huge_app.csv`, `no_ota.csv`, `max_app_4MB.csv`) OTA switches itself off with one log line, and `info` and `/api/info` report it off.
+- The page shows the **Update** tab only while OTA is on.
+
+### Fixed
+
+- An update that crashed in `setup()` or `loop()` boot-looped until it was reflashed over USB. Arduino keeps every updated image before `setup()` runs. The library now makes that decision when the trial ends.
+- With OTA off (`otaEnabled = false`, or no second app slot) the **Update** tab stayed, and an upload ran to the end before it failed.
+
+## [1.3.0] - 2026-11-24
+
+### Added
+
+- `ProjectSettings`, reached through `base.settings()`: a project's own settings. `base.settings().add(def)` defines one (`Text`, `Secret` or `Choice`, with a default, a length limit and an optional check of your own); the values are stored through `ConfigStore`. `get`, `set`, `clear` and `onChange` on the loop task, `queue` for changes that arrive on another task.
+- `GET /api/settings` and `POST /api/settings`, and a **Settings** tab on the page, which is there only when a project defines settings. A secret is write-only: the page, the API and the console tell only whether it is set.
+- The `settings` command; `config get|set|list` accept a project's keys.
+- `EspBaseConfig::apLandingTab`: the tab the page opens on while the device is its own access point. `/api/info` carries it as `landing`.
+- After a network is saved over the access point, the page says that the access point closes and where the device will be found.
+- ESP32-P4 with hosted WiFi (an ESP32-C6 over SDIO) as a build target, `esp32p4`. It has run on an M5Stack Tab5.
+- `ChipInfo::hasOwnWifi()`: false where WiFi is a second chip.
+- The browser no longer keeps `config set` of a project's secret setting in its stored command history.
+
+### Fixed
+
+- The captive DNS did not start on a chip without WiFi of its own (`wifi: captive DNS failed to start`), so the portal never opened by itself: the core compiles the argument-less `DNSServer::start()` as a failure there. The explicit form is used on every chip.
+- On such a chip every access point was named `<prefix>-0000`, because the address was read before the driver existed. There the name is now finished when the driver starts, and `apSsid()` returns the prefix alone until the first `loop()`. On a chip with WiFi of its own nothing changes: the name is complete after `begin()`.
+- `onApStarted` ran twice on such a chip, because hosted WiFi restarts the access point while it is being configured. The notice is now given once for each time the library brings the access point up.
+- `config set <key> a b` stored `a` and dropped the rest without a word, so `config set web_pass long password` set the password to `long`. It is now refused; quote a value with spaces.
 
 ## [1.2.0] - 2026-09-17
 

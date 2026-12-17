@@ -62,5 +62,43 @@ bool isSlotKey(const char* key, uint8_t& slot, bool& isPass) {
   return true;
 }
 
+const Def Defs[] = {
+    {StaSsid, Type::Text, Owner::Wifi},
+    {StaPass, Type::Secret, Owner::Wifi},
+    {"sta2_ssid", Type::Text, Owner::Wifi},
+    {"sta2_pass", Type::Secret, Owner::Wifi},
+    {"sta3_ssid", Type::Text, Owner::Wifi},
+    {"sta3_pass", Type::Secret, Owner::Wifi},
+    {"sta4_ssid", Type::Text, Owner::Wifi},
+    {"sta4_pass", Type::Secret, Owner::Wifi},
+    {"sta5_ssid", Type::Text, Owner::Wifi},
+    {"sta5_pass", Type::Secret, Owner::Wifi},
+    {Hostname, Type::Text, Owner::Base, true},
+    {ApPass, Type::Secret, Owner::Base, true},
+    {WebPass, Type::Secret, Owner::Base, true},
+    {LogLevelKey, Type::Level, Owner::Base},
+    {WifiModeKey, Type::Text, Owner::Wifi},
+    {StaTimeout, Type::Ms, Owner::Wifi},
+    {ReconnTimeout, Type::Ms, Owner::Wifi},
+    {ApRetry, Type::Ms, Owner::Wifi},
+#ifndef ESPBASE_NO_APPS
+    {BootApp, Type::Text, Owner::Apps, true},
+#endif
+    {nullptr, Type::Text, Owner::Base},
+};
+
+const Def* find(const char* key) {
+  for (const Def* d = Defs; key != nullptr && d->key != nullptr; ++d) {
+    if (strcmp(key, d->key) == 0) {
+      return d;
+    }
+  }
+  return nullptr;
+}
+
+bool validPassword(size_t length) {
+  return length == 0 || (length >= 8 && length <= 63);
+}
+
 }  // namespace Keys
 }  // namespace espbase

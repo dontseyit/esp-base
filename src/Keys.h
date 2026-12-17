@@ -30,6 +30,19 @@ constexpr size_t kMaxKeyLen = 15;  // NVS limit for keys and namespaces
 // Stored networks live in slots 1..kMaxStaSlots. Slot 1 uses sta_ssid/sta_pass,
 // slots 2.. use sta<n>_ssid/sta<n>_pass (e.g. sta2_ssid). Tried in slot order.
 constexpr uint8_t kMaxStaSlots = 5;
+
+enum class Type : uint8_t { Text, Secret, Ms, Level };
+enum class Owner : uint8_t { Base, Wifi, Apps };
+struct Def {
+  const char* key;
+  Type type;
+  Owner owner;
+  bool atReboot = false;
+};
+extern const Def Defs[];
+const Def* find(const char* key);
+bool validPassword(size_t length);
+
 const char* slotSsidKey(uint8_t slot, char* buf, size_t len);
 const char* slotPassKey(uint8_t slot, char* buf, size_t len);
 // Recognises slot keys; sets slot (1..kMaxStaSlots) and whether it is the password key.
@@ -42,3 +55,5 @@ bool isSecret(const char* key);
 
 }  // namespace Keys
 }  // namespace espbase
+
+namespace EspBaseKeys = espbase::Keys;

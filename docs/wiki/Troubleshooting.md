@@ -7,9 +7,13 @@
 | The loop stalls when no USB cable or host is attached | USB CDC writes wait for a host | `Serial.setTxTimeoutMs(0)` after `Serial.begin()` |
 | C3 or C6 build fails around `Serial` or `USBSerial` | `ARDUINO_USB_CDC_ON_BOOT` without the USB mode flag | add `-DARDUINO_USB_MODE=1` |
 | The build pulls in ESPAsyncTCP or RPAsyncTCP | library compatibility mode is not strict | `lib_compat_mode = strict` and `lib_ldf_mode = chain` |
-| OTA fails with "not enough space" | the app slot is too small | `board_build.partitions = min_spiffs.csv` or a larger table |
+| OTA fails with "not enough space" although the build passed | `firmware.bin` is bigger than the app slot; PlatformIO's `Flash:` figure reads 30 to 75 KB lower | `board_build.partitions = min_spiffs.csv` or your own table, see [Partition table](Getting-Started.md#partition-table) |
+| After an update the device runs the old firmware | the new one reset during its trial; the log says `ota: the firmware written to ... was rolled back` | find the crash in the serial log; keep the device powered for the first 30 s |
+| No **Update** tab, log says `ota: off, the partition table has one app slot` | a one-app partition table | update over USB, or use a two-slot table such as `min_spiffs.csv` |
 | espota cannot find the device | mDNS only runs while the station is connected | use the IP; on the AP use `192.168.4.1`; allow UDP 3232 |
 | The captive portal does not pop up | the phone stays on mobile data or cached the check | open `http://192.168.4.1/` by hand |
+| On an ESP32-P4 the log says `captive DNS failed to start` and the portal never pops up | before 1.3.0 the captive DNS was started in a form the core disables on a chip without WiFi of its own | update to 1.3.0 |
+| On an ESP32-P4 the AP is named `<prefix>-0000` | before 1.3.0 the address was read before the WiFi chip was up | update to 1.3.0 |
 | The AP takes long to appear | each stored network gets `sta_timeout` in turn | lower `sta_timeout`; set `reconn_timeout` to 0 for an instant AP after a lost link |
 | AP clients drop about once a minute | retry rounds briefly pause the AP (one radio) | raise `ap_retry`, or 0 to retry only on demand |
 | A hostname or AP password change has no effect | both are read at boot | reboot |

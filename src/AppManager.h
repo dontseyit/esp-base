@@ -1,5 +1,6 @@
 // Lifecycle, scheduling and navigation for the apps in AppRegistry. Runs from
 // EspBase::loop(); see App.h for the app side of the contract.
+// Compiled out entirely with -DESPBASE_NO_APPS (headless devices).
 #pragma once
 
 #ifndef ESPBASE_NO_APPS
@@ -52,6 +53,9 @@ class AppManager {
   bool input(const InputEvent& ev);
   bool inputFromISR(const InputEvent& ev);
   bool key(uint8_t code, int32_t value = 0);  // convenience: a Press event
+
+  // The boot_app key ("config set", "app boot"): a registered app's id, or "" to clear it.
+  bool applySetting(const char* key, const String& value, String& err);
 
   void setIdleTimeout(uint32_t ms) { _idleTimeoutMs = ms; }  // pop to root after this long without input; 0 = off
 
