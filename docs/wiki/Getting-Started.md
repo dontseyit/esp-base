@@ -17,7 +17,7 @@ framework = arduino
 lib_compat_mode = strict
 lib_ldf_mode = chain
 lib_deps =
-  https://github.com/dontseyit/esp-base.git#2.0.0
+  https://github.com/dontseyit/esp-base.git#2.1.0
 build_flags =
   -DFW_VERSION=\"0.1.0\"
 build_src_filter = +<*.ino> +<*.cpp> +<*.c> +<*.h>

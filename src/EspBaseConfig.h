@@ -5,7 +5,7 @@
 
 #include "Log.h"
 
-#define ESPBASE_VERSION "2.0.0"
+#define ESPBASE_VERSION "2.1.0"
 
 // The library uses Arduino core 3.x APIs (Network, async disconnect, scan
 // timing) and the ESP32Async web stack. Fail here with one line instead of

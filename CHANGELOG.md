@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-17
+
+### Added
+
+- The device has the time without NTP too (`TimeSync`, #1): the console page sends the browser's clock when it connects, and the device uses it while
+  NTP has not set its own. A device that is only an access point gets the time this way. NTP replaces it, and the browser never replaces NTP.
+- Stored keys `ntp_server` and `tz`, which override `cfg.ntpServer` and `cfg.timezone` and apply without a reboot. Set them in the WiFi tab, with
+  `config set`, or with `POST /api/time`; `GET /api/time` reads them. A `tz` that is not a POSIX TZ string is refused.
+- `time set <YYYY-MM-DD HH:MM:SS>` sets the clock by hand, in local time.
+- `base.onTimeSynced(cb)` runs on the loop task once per sync, for example to write an RTC chip.
+- `timeSource` in `info` and `/api/info`, also shown by `time`: `none`, `rtc`, `manual`, `browser` or `ntp`.
+
+### Changed
+
+- `ntp_server` and `tz` are library keys now. A project setting with one of these names is refused at `add()`, so rename yours.
+- `cfg.timezone` applies from `begin()`, not from the first station connection, and a value that is not a POSIX TZ string logs a warning.
+
 ## [2.0.0] - 2026-11-27
 
 esp-base is a framework: it owns the boot sequence, the loop, the WiFi driver, the web server and the console. This release makes that explicit and
@@ -15,7 +32,6 @@ makes every optional part optional. Existing projects need the migration steps b
 - The project's drawing surface is `espbase::Frame` now: wrap its definition in `namespace espbase { struct Frame { ... }; }`.
 - `EspBaseKeys::` is `Keys::` (header `Keys.h`), and `validPassword()` takes the length.
 - Commands live on `Console` (`base.console()`, API unchanged). The HTTP side is `base.webConsole()`; `base.web()` still returns the server.
-- `ntp_server` and `tz` are library keys now: a project setting with one of these names is refused at `add()`, so rename yours.
 - `OtaUpdater::begin(cfg, hostname)` no longer takes the console; `EspBase` wires uploads itself.
 - Replace a serial command loop with `base.console().poll(Serial)`.
 - `CmdArgs::get()` and `raw()`, `ConfigStore::getBool/setBool`, `Log.pending/sequence/overwritten`, `WifiManager::reconnectCount/scanCompletedAt`,
@@ -31,10 +47,8 @@ makes every optional part optional. Existing projects need the migration steps b
 - Compile-time module switch `ESPBASE_NO_WEB`, next to `ESPBASE_NO_APPS` and `ESPBASE_NO_OTA`; CI builds the lean variants.
 - `cfg.webUi = false` serves `/api` and `/ws` without the built-in page, like `consolePath = ""`, for projects with their own UI.
 - One-line compile error on Arduino core 2.x or a non-ESP32 target, instead of pages of template errors.
-- Wall-clock time (`TimeSync`, #1). NTP whenever the station connects: `cfg.ntpServer` (default `pool.ntp.org`, empty = off) and `cfg.timezone`
-  (POSIX TZ, default `UTC0`), with the stored keys `ntp_server` and `tz`, set from the WiFi tab, `config set` or `POST /api/time`. While NTP has not
-  set the clock the console page does, so a device that is only an access point has the time too. `time` shows it, `time set` sets it by hand,
-  `time` and `timeSource` in the device info say what it is and where it came from, and `base.onTimeSynced()` runs on the loop task at every sync.
+- NTP time: `cfg.ntpServer` (default `pool.ntp.org`) and `cfg.timezone` (POSIX TZ, default `UTC0`), synced whenever the station connects; `time`
+  command; `time` field in the device info.
 - `Console::poll(Stream&)`: serial commands in one line.
 - Host unit tests for the command parser and registry, the log ring buffer, the persisted key helpers and the app registry.
 - `tools/check_version.py` fails when the version pins disagree; CI runs it.

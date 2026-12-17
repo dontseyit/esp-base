@@ -64,7 +64,7 @@ void loop() {
 }
 ```
 
-Pick a board in `platformio.ini` and run `pio run -t upload`. Pin a release in `lib_deps` (`https://github.com/dontseyit/esp-base.git#2.0.0`).
+Pick a board in `platformio.ini` and run `pio run -t upload`. Pin a release in `lib_deps` (`https://github.com/dontseyit/esp-base.git#2.1.0`).
 
 **Arduino IDE:** clone this repository into your `libraries` folder (or install the release zip with **Sketch > Include Library > Add .ZIP Library**), install the three dependencies from the Library Manager, then **File > Examples > EspBase > Blank**. Pick an ESP32 board and the **Minimal SPIFFS** partition scheme, which gives two OTA slots.
 

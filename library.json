@@ -1,6 +1,6 @@
 {
   "name": "EspBase",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "A framework for ESP32 projects: WiFi with AP fallback, browser and serial console, NVS settings, OTA rollback, NTP, and an optional app framework.",
   "keywords": "esp32, esp32-s3, esp32-c3, esp32-p4, wifi, captive portal, ota, websocket, console, logging, ntp, framework",
   "repository": {
