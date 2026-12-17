@@ -3,6 +3,8 @@
 
 #include "WifiNaming.h"
 
+using namespace espbase;
+
 void setUp() {}
 void tearDown() {}
 

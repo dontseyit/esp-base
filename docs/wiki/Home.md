@@ -1,30 +1,33 @@
 # esp-base wiki
 
-esp-base is an Arduino library that gives every ESP32 project the same baseline: WiFi with a captive portal fallback, a browser console with live logs and commands, OTA updates, persistent settings, structured logging and a small app framework. Your project keeps everything hardware specific: pins, display, input, partitions and USB flags.
+esp-base is the common ground for ESP32 projects: WiFi with a captive portal fallback, a console on the serial port and in the browser with live logs and commands, OTA updates, persistent settings, structured logging, NTP time and an optional app framework. Your project keeps everything hardware specific: pins, display, input, partitions and USB flags.
+
+It is a framework rather than a library. `base.begin(cfg)` takes over the boot sequence, the WiFi driver, the web server and the console; your project plugs in through the config struct, callbacks, commands, routes and apps. Everything is in `namespace espbase`.
 
 | Page | Read it to |
 | --- | --- |
-| [Getting started](Getting-Started.md) | add the library to a project, flash it, update it |
-| [Architecture](Architecture.md) | understand the modules, the tasks and the rules they follow |
+| [Getting started](Getting-Started.md) | start a project from the template, in PlatformIO or the Arduino IDE, flash it, update it |
+| [Architecture](Architecture.md) | understand the modules, the tasks, the rules they follow and what the library sets on the core |
 | [WiFi](WiFi.md) | know how the device connects, falls back and retries |
-| [Console and API](Console-and-API.md) | use the web console, add commands and HTTP routes |
+| [Console and API](Console-and-API.md) | use the console, add commands and HTTP routes, bring your own UI |
 | [Security](Security.md) | protect the device and know what stays with your project |
 | [Apps](Apps.md) | build your application on the app framework |
 | [Logging and config](Logging-and-Config.md) | log, persist settings, look up a key or config field |
-| [Development](Development.md) | work on esp-base itself: build, web UI, CI, release |
+| [Development](Development.md) | work on esp-base itself: build, web UI, tests, CI, release |
 | [Troubleshooting](Troubleshooting.md) | fix a known symptom |
 
 ## At a glance
 
 ```mermaid
 flowchart TB
-  P["your project: setup(), loop(), Frame, buttons, pins"] --> B[EspBase]
+  P["your project: setup(), loop(), commands, routes, apps, pins"] --> B[EspBase]
   B --> L[Log]
   B --> C[ConfigStore]
+  B --> K[Console]
   B --> W[WifiManager]
-  B --> WC[WebConsole]
-  B --> O[OtaUpdater]
-  B --> A[AppManager]
+  B --> WC["WebConsole (ESPBASE_NO_WEB)"]
+  B --> O["OtaUpdater (ESPBASE_NO_OTA)"]
+  B --> A["AppManager (ESPBASE_NO_APPS)"]
   A --> R[(AppRegistry)]
 ```
 

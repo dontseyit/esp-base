@@ -6,9 +6,12 @@
 #include <ArduinoJson.h>
 #include <unity.h>
 
+#include "../../src/Keys.cpp"
 #include "../../src/ConfigStore.cpp"
 #include "../../src/Log.cpp"
 #include "../../src/WifiManager.cpp"
+
+using namespace espbase;
 
 static EspBaseConfig cfg;
 static ConfigStore store;
@@ -26,8 +29,8 @@ void tearDown() {}
 
 static void storeNet(uint8_t slot, const char* ssid, const char* pass = "") {
   char key[16];
-  store.setString(EspBaseKeys::slotSsidKey(slot, key, sizeof(key)), ssid);
-  store.setString(EspBaseKeys::slotPassKey(slot, key, sizeof(key)), pass);
+  store.setString(Keys::slotSsidKey(slot, key, sizeof(key)), ssid);
+  store.setString(Keys::slotPassKey(slot, key, sizeof(key)), pass);
 }
 
 // begin(), the callbacks counted, and the first loop(), which starts the driver.
@@ -65,6 +68,19 @@ static std::string tried() {
     s += (s.empty() ? "" : ",") + b;
   }
   return s;
+}
+
+// What "wifi status" prints.
+static std::string status(WifiManager& wm) {
+  struct : Print {
+    size_t write(uint8_t c) override {
+      text += static_cast<char>(c);
+      return 1;
+    }
+    std::string text;
+  } out;
+  wm.printStatus(out);
+  return out.text;
 }
 
 #define ASSERT_STATE(name, wm) TEST_ASSERT_EQUAL_STRING(name, (wm).stateName())
@@ -189,7 +205,7 @@ static void test_from_the_ap_rounds_repeat_and_the_ap_closes_once_joined() {
   ASSERT_TRIED("home,home,home");
   joined(wm, "home");
   ASSERT_STATE("sta_connected", wm);
-  TEST_ASSERT_EQUAL(1, wm.reconnectCount());
+  TEST_ASSERT_NOT_NULL(strstr(status(wm).c_str(), "reconnects: 1"));
   run(wm, 2950);
   TEST_ASSERT_FALSE(WiFi.apSsid.empty());  // a moment for the page to say where the device went
   run(wm, 50);

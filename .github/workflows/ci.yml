@@ -13,7 +13,7 @@ permissions:
 # Third-party actions are pinned to commit SHAs; the comment names the tag.
 jobs:
   checks:
-    name: web asset guard and unit tests
+    name: web asset guard, version pins and unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -24,15 +24,13 @@ jobs:
           python-version: "3.12"
       - name: Generated header must match webui/
         run: python tools/build_web.py --check
-      # The release steps bump the version in four places; a release tag must match it too.
-      - name: Version in library.json everywhere
+      - name: Version pins must agree
+        run: python tools/check_version.py
+      - name: Release tag must match library.json
+        if: github.ref_type == 'tag'
         run: |
           v=$(python -c "import json; print(json.load(open('library.json'))['version'])")
-          grep -qF "ESPBASE_VERSION \"$v\"" src/EspBaseConfig.h || { echo "::error::ESPBASE_VERSION is not $v (library.json)"; exit 1; }
-          for f in README.md docs/wiki/Getting-Started.md; do
-            grep -qF "esp-base.git#$v" "$f" || { echo "::error::$f does not pin #$v (library.json)"; exit 1; }
-          done
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$v" ]; then
+          if [ "$GITHUB_REF_NAME" != "$v" ]; then
             echo "::error::tag $GITHUB_REF_NAME does not match library.json $v"; exit 1
           fi
       - name: Install PlatformIO Core
@@ -47,7 +45,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [esp32, esp32s3, esp32c3, esp32c6, esp32s2, esp32p4, esp32-lean]
+        env: [esp32, esp32s3, esp32c3, esp32c6, esp32s2, esp32p4]
+        example: [Minimal]
+        include:
+          # Module flags are built from the Blank sketch; Minimal needs the apps and OTA.
+          - env: esp32-lean
+            example: Blank
+          - env: esp32c3-noweb
+            example: Blank
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -64,7 +69,9 @@ jobs:
           restore-keys: pio-${{ runner.os }}-
       - name: Install PlatformIO Core
         run: pip install platformio==6.1.19
-      - name: Build examples/minimal
+      - name: Build examples/${{ matrix.example }}
+        env:
+          PLATFORMIO_SRC_DIR: examples/${{ matrix.example }}
         run: pio run -e ${{ matrix.env }} 2>&1 | tee build.log
       - name: No warnings from this repository
         run: |
@@ -74,7 +81,8 @@ jobs:
       - name: Collect firmware
         run: |
           mkdir -p out
-          cp .pio/build/${{ matrix.env }}/firmware.bin out/esp-base-minimal-${{ matrix.env }}.bin
+          name=$(echo "${{ matrix.example }}" | tr '[:upper:]' '[:lower:]')
+          cp .pio/build/${{ matrix.env }}/firmware.bin out/esp-base-$name-${{ matrix.env }}.bin
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: firmware-${{ matrix.env }}

@@ -6,6 +6,8 @@
 // while softAP() configures it and sends start, stop, start.
 #pragma once
 
+namespace espbase {
+
 struct ApNotice {
   bool active = false;     // the driver says the AP is up
   bool announced = false;  // the notice was given since the library last took the AP down
@@ -25,3 +27,5 @@ struct ApNotice {
     return true;
   }
 };
+
+}  // namespace espbase

@@ -29,6 +29,8 @@
 #include "ConfigStore.h"
 #include "SettingsCheck.h"
 
+namespace espbase {
+
 struct SettingDef {
   const char* key = "";      // ConfigStore key: 1..15 of a-z, 0-9, '_', and not one of the library's own
   const char* label = "";    // shown on the page
@@ -108,3 +110,5 @@ class ProjectSettings {
   std::vector<std::vector<Change>> _queue;  // guarded by _mutex
   std::vector<std::function<void(const char*)>> _onChange;
 };
+
+}  // namespace espbase

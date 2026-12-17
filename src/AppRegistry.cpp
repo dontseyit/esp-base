@@ -4,6 +4,8 @@
 
 #include "App.h"
 
+namespace espbase {
+
 // Function-local statics with constant initialisers are ready before any
 // dynamic initialisation runs, so REGISTER_APP can execute in any order.
 App*& AppRegistry::head() {
@@ -84,5 +86,7 @@ App* AppRegistry::first() {
   sortIfNeeded();
   return head();
 }
+
+}  // namespace espbase
 
 #endif  // ESPBASE_NO_APPS
