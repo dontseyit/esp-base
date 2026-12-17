@@ -536,8 +536,13 @@ void AppManager::writeJson(JsonObject o) {
   const App* fg = foreground();
   o["foreground"] = fg != nullptr ? fg->id() : "";
   JsonArray stack = o["stack"].to<JsonArray>();
+  // GET /api/apps runs this on the web server's task while the loop task may be
+  // closing an app: read each slot once and skip one that was just emptied.
   for (size_t i = 0; i < _depth; ++i) {
-    stack.add(_stack[i]->id());
+    const App* app = _stack[i];
+    if (app != nullptr) {
+      stack.add(app->id());
+    }
   }
   JsonArray apps = o["apps"].to<JsonArray>();
   for (const App* a = AppRegistry::first(); a != nullptr; a = AppRegistry::next(*a)) {
