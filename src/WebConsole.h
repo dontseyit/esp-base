@@ -22,12 +22,11 @@
 #include "EspBaseConfig.h"
 #include "Log.h"
 
-class DeviceStatus;
-class ProjectSettings;
-
 namespace espbase {
 
+class DeviceStatus;
 class EspBase;
+class ProjectSettings;
 class WifiManager;
 
 class WebConsole {
@@ -37,9 +36,9 @@ class WebConsole {
   // password: console password (HTTP digest auth, user "admin"); empty = open console.
   void begin(EspBase& base, const String& password);
   // The project's settings, served at /api/settings. Call before begin().
-  void attachSettings(::ProjectSettings& settings) { _settings = &settings; }
+  void attachSettings(ProjectSettings& settings) { _settings = &settings; }
   // The project's values and buttons, served at /api/status. Call before begin().
-  void attachStatus(::DeviceStatus& status) { _status = &status; }
+  void attachStatus(DeviceStatus& status) { _status = &status; }
   void loop();
 
   // Valid after begin(). Register project routes here; put ones that change state under /api/.
@@ -105,10 +104,9 @@ class WebConsole {
   const EspBaseConfig* _cfg = nullptr;
   WifiManager* _wifi = nullptr;
   Console* _console = nullptr;
-  ::ProjectSettings* _settings = nullptr;
-  ::DeviceStatus* _status = nullptr;
-  bool _appLink = false;  // cfg.appPage is set and under /app/
-  String _consolePath;    // where the page is served; empty = nowhere
+  ProjectSettings* _settings = nullptr;
+  DeviceStatus* _status = nullptr;
+  String _consolePath;  // where the page is served; empty = nowhere
   AsyncWebServer* _server = nullptr;
   AsyncWebSocket _ws;
   Client _clients[kMaxTracked];

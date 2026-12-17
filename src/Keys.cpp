@@ -18,18 +18,6 @@ const char* slotKey(uint8_t slot, const char* field, char* buf, size_t len) {
 }
 }  // namespace
 
-const char* const All[] = {StaSsid,     StaPass,     "sta2_ssid",   "sta2_pass", "sta3_ssid", "sta3_pass", "sta4_ssid",
-                           "sta4_pass", "sta5_ssid", "sta5_pass",   Hostname,    ApPass,      WebPass,     LogLevelKey,
-                           WifiModeKey, StaTimeout,  ReconnTimeout, ApRetry,     BootApp,     nullptr};
-
-bool isSecret(const char* key) {
-  if (key == nullptr) {
-    return false;
-  }
-  const size_t n = strlen(key);
-  return n >= 5 && strcmp(key + n - 5, "_pass") == 0;
-}
-
 const char* slotSsidKey(uint8_t slot, char* buf, size_t len) {
   return slotKey(slot, "ssid", buf, len);
 }
@@ -62,6 +50,7 @@ bool isSlotKey(const char* key, uint8_t& slot, bool& isPass) {
   return true;
 }
 
+// Every slot up to kMaxStaSlots is spelled out (test/test_config_keys checks it).
 const Def Defs[] = {
     {StaSsid, Type::Text, Owner::Wifi},
     {StaPass, Type::Secret, Owner::Wifi},

@@ -6,6 +6,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
+namespace espbase {
+
 namespace WifiNaming {
 
 // "<prefix>-XXXX": the prefix cut to 27 characters, then the last two bytes
@@ -15,3 +17,5 @@ inline void apSsid(char* out, size_t size, const char* prefix, const uint8_t mac
 }
 
 }  // namespace WifiNaming
+
+}  // namespace espbase

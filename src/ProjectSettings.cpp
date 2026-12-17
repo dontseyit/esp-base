@@ -4,6 +4,8 @@
 
 #include "Log.h"
 
+namespace espbase {
+
 namespace {
 const char* errorOf(const SettingDef& d, const char* value) {
   return SettingsCheck::valueError(d.kind, d.choices, d.maxLen, value, d.min, d.max, d.decimals);
@@ -28,7 +30,7 @@ bool ProjectSettings::add(const SettingDef& def) {
     why = "label, def, choices and hint must not be null";
   } else if (!SettingsCheck::validKey(d.key)) {
     why = "the key must be 1..15 of a-z, 0-9 and '_'";
-  } else if (EspBaseKeys::find(d.key) != nullptr) {
+  } else if (Keys::find(d.key) != nullptr) {
     why = "the key is one of the library's own";
   } else if (find(d.key) != nullptr) {
     why = "the key is already defined";
@@ -191,3 +193,5 @@ void ProjectSettings::notify(const char* key) {
     cb(key);
   }
 }
+
+}  // namespace espbase

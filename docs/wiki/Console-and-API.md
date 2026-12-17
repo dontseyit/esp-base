@@ -133,7 +133,7 @@ base.web().on("/", HTTP_GET, [](AsyncWebServerRequest* r) { r->send(200, "text/h
 | `GET /api/settings` | `{"settings":[{"key","label","kind":"text\|secret\|choice\|number\|bool","value","set","choices":[...],"hint","maxLen","min","max","decimals"}]}`: the project's settings. Values are text, a Bool's is `"true"` or `"false"`. A secret never has a `value`. |
 | `POST /api/settings` | `{"<key>":"<value>"\|<number>\|true\|false\|null, ...}`. A number or `true`/`false` counts as its text, so `{"limit":21.5,"night_off":true}` works. Every pair is checked first, and one bad pair changes nothing: 400 with an `error` that names the key. 503 while too many requests wait. 200 means the request passed the checks; the loop task writes it a moment later, and a write that fails there (NVS full, say) is logged while the other keys still change. `null` clears a value; `""` clears a text or a choice and leaves a secret as it is. |
 | `GET /api/status` | `{"values":[{"key","label","value"}],"buttons":[{"label","cmd"}]}`: the project's values and buttons. |
-| `POST /update` | Multipart firmware upload. See [Getting started](Getting-Started.md#4-update-the-firmware). |
+| `POST /update` | Multipart firmware upload. See [Getting started](Getting-Started.md#5-update-the-firmware). |
 | `GET /ws` | WebSocket. |
 
 While the device is its own access point and `apLandingTab` is set, `/api/info` also carries `"landing":"wifi"`, `"settings"` or `"device"`, and the page opens on that tab.

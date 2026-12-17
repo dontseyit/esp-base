@@ -23,6 +23,10 @@ Frame	KEYWORD1
 LogLevel	KEYWORD1
 WifiMode	KEYWORD1
 WifiState	KEYWORD1
+ProjectSettings	KEYWORD1
+SettingDef	KEYWORD1
+SettingKind	KEYWORD1
+DeviceStatus	KEYWORD1
 
 #######################################
 # Methods and Functions (KEYWORD2)
@@ -36,6 +40,8 @@ config	KEYWORD2
 web	KEYWORD2
 apps	KEYWORD2
 ota	KEYWORD2
+settings	KEYWORD2
+status	KEYWORD2
 reboot	KEYWORD2
 factoryReset	KEYWORD2
 addCommand	KEYWORD2

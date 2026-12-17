@@ -49,7 +49,7 @@ const char* ssidError(const String& ssid) {
 }
 
 const char* passError(const String& pass) {
-  return EspBaseKeys::validPassword(pass.length()) ? nullptr : "password must be empty or 8..63 chars";
+  return Keys::validPassword(pass.length()) ? nullptr : "password must be empty or 8..63 chars";
 }
 
 bool validCredentials(const String& ssid, const String& pass) {

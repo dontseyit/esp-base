@@ -14,7 +14,7 @@ esp-base is a framework: it owns the boot sequence, the loop and the device-wide
 | `Console` | Command registry: `addCommand()`, `execute()`, `poll(Serial)`. | `Console.*` | |
 | `ProjectSettings` | Project-defined settings, persisted through `ConfigStore`, with task-safe updates and change callbacks. | `ProjectSettings.*`, `SettingsCheck.h` | |
 | `DeviceStatus` | Project values and buttons shown in the Device tab. | `DeviceStatus.*` | |
-| `WifiManager` | Radio modes, stored networks, state machine, AP with captive DNS, mDNS, scan. | `WifiManager.*` | |
+| `WifiManager` | Radio modes, stored networks, state machine, AP with captive DNS, mDNS, scan. | `WifiManager.*`, `WifiNaming.h`, `ApNotice.h` | |
 | `WebConsole` | HTTP server, WebSocket, `/api` routes, embedded page, login. | `WebConsole.*`, `web/index_html_gz.h` | `ESPBASE_NO_WEB` |
 | `OtaUpdater` | ArduinoOTA, browser uploads, and rollback protection for trial firmware. | `OtaUpdater.*` | `ESPBASE_NO_OTA` |
 | `AppRegistry`, `AppManager` | App registration, lifecycle, scheduling, navigation. | `App.h`, `AppRegistry.cpp`, `AppManager.*` | `ESPBASE_NO_APPS` |

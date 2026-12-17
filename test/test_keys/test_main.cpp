@@ -34,32 +34,19 @@ static void test_is_slot_key() {
   TEST_ASSERT_FALSE(Keys::isSlotKey(nullptr, slot, pass));
 }
 
-static void test_is_secret() {
-  TEST_ASSERT_TRUE(Keys::isSecret("sta_pass"));
-  TEST_ASSERT_TRUE(Keys::isSecret("web_pass"));
-  TEST_ASSERT_TRUE(Keys::isSecret("sta4_pass"));
-  TEST_ASSERT_FALSE(Keys::isSecret("sta_ssid"));
-  TEST_ASSERT_FALSE(Keys::isSecret("pass"));
-  TEST_ASSERT_FALSE(Keys::isSecret(nullptr));
-}
-
-static void test_all_keys_fit_nvs() {
-  size_t n = 0;
-  for (const char* const* k = Keys::All; *k != nullptr; ++k, ++n) {
-    TEST_ASSERT_TRUE_MESSAGE(strlen(*k) <= Keys::kMaxKeyLen, *k);
-    for (const char* const* o = k + 1; *o != nullptr; ++o) {
-      TEST_ASSERT_TRUE_MESSAGE(strcmp(*k, *o) != 0, *k);  // no duplicates
-    }
-  }
-  TEST_ASSERT_EQUAL(10 + 9, n);  // 5 slots x 2 fields, plus the 9 single keys
-  TEST_ASSERT_TRUE(strlen(Keys::Namespace) <= Keys::kMaxKeyLen);
+static void test_valid_password() {
+  TEST_ASSERT_TRUE(Keys::validPassword(0));  // empty = none
+  TEST_ASSERT_FALSE(Keys::validPassword(1));
+  TEST_ASSERT_FALSE(Keys::validPassword(7));
+  TEST_ASSERT_TRUE(Keys::validPassword(8));
+  TEST_ASSERT_TRUE(Keys::validPassword(63));
+  TEST_ASSERT_FALSE(Keys::validPassword(64));
 }
 
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_slot_keys);
   RUN_TEST(test_is_slot_key);
-  RUN_TEST(test_is_secret);
-  RUN_TEST(test_all_keys_fit_nvs);
+  RUN_TEST(test_valid_password);
   return UNITY_END();
 }

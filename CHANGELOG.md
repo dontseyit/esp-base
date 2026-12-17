@@ -13,7 +13,7 @@ makes every optional part optional. Existing projects need the migration steps b
 
 - Everything is in `namespace espbase`. Add `using namespace espbase;` after the includes, or qualify the names.
 - The project's drawing surface is `espbase::Frame` now: wrap its definition in `namespace espbase { struct Frame { ... }; }`.
-- `EspBaseKeys::` is `Keys::` (header `Keys.h`).
+- `EspBaseKeys::` is `Keys::` (header `Keys.h`), and `validPassword()` takes the length.
 - Commands live on `Console` (`base.console()`, API unchanged). The HTTP side is `base.webConsole()`; `base.web()` still returns the server.
 - `OtaUpdater::begin(cfg, hostname)` no longer takes the console; `EspBase` wires uploads itself.
 - Replace a serial command loop with `base.console().poll(Serial)`.
@@ -27,13 +27,13 @@ makes every optional part optional. Existing projects need the migration steps b
 
 - Arduino IDE support: `library.properties`, `keywords.txt`, examples in sketch layout (`examples/Minimal`, `examples/Blank`).
 - `examples/Blank`: a project template with the `platformio.ini` a new board needs (platform pin, partitions, USB flags per chip) and a ten line sketch.
-- Compile-time module switches `ESPBASE_NO_WEB` and `ESPBASE_NO_APPS` next to `ESPBASE_NO_OTA`; CI builds the lean variants.
-- `cfg.webUi = false` serves `/api` and `/ws` without the built-in page, for projects with their own UI.
+- Compile-time module switch `ESPBASE_NO_WEB`, next to `ESPBASE_NO_APPS` and `ESPBASE_NO_OTA`; CI builds the lean variants.
+- `cfg.webUi = false` serves `/api` and `/ws` without the built-in page, like `consolePath = ""`, for projects with their own UI.
 - One-line compile error on Arduino core 2.x or a non-ESP32 target, instead of pages of template errors.
 - NTP time: `cfg.ntpServer` (default `pool.ntp.org`) and `cfg.timezone` (POSIX TZ, default `UTC0`), synced whenever the station connects; `time`
   command; `time` field in the device info.
 - `Console::poll(Stream&)`: serial commands in one line.
-- Host unit tests for the command parser and registry, the log ring buffer, the persisted key helpers and the app registry (24 cases).
+- Host unit tests for the command parser and registry, the log ring buffer, the persisted key helpers and the app registry.
 - `tools/check_version.py` fails when the version pins disagree; CI runs it.
 - `.clang-format`, `.editorconfig`, `CONTRIBUTING.md`, `SECURITY.md`.
 
@@ -48,6 +48,7 @@ makes every optional part optional. Existing projects need the migration steps b
 ### Fixed
 
 - `espota` and `POST /update` each warn separately when they run without a password, so the warning matches what is actually enabled.
+
 ## [1.5.0] - 2026-11-26
 
 ### Changed

@@ -89,8 +89,7 @@ void WebConsole::begin(EspBase& base, const String& password) {
     next();
   });
 
-  _appLink = !_cfg->appPage.isEmpty() && WebGuard::appPath(_cfg->appPage.c_str());
-  if (!_cfg->appPage.isEmpty() && !_appLink) {
+  if (!_cfg->appPage.isEmpty() && !WebGuard::appPath(_cfg->appPage.c_str())) {
     LOG_E("web: appPage \"%s\" refused: the console login only covers /app/", _cfg->appPage.c_str());
   }
 
@@ -116,7 +115,7 @@ void WebConsole::begin(EspBase& base, const String& password) {
   }
   if (!authRequired()) {
     LOG_W("web: no console password, anyone on the network can control this device (cfg.webPassword or \"config set web_pass\")");
-  } else if (!EspBaseKeys::validPassword(_password.length())) {
+  } else if (!Keys::validPassword(_password.length())) {
     LOG_W("web: the console password should be 8..63 chars");
   }
 }

@@ -10,11 +10,11 @@ This page is for working on esp-base itself. [CONTRIBUTING.md](../../CONTRIBUTIN
 src/                  the library (namespace espbase)
 src/web/              generated page header, committed
 webui/                index.html, app.js, style.css
-tools/build_web.py     webui/ -> src/web/index_html_gz.h
-tools/check_version.py every version pin must agree
-test/                  host unit tests (pio test -e native), using test/shim and test/fakes
-examples/Blank/        project template: platformio.ini and a ten line sketch
-examples/Minimal/      app framework: text Frame, launcher, clock, dialog, service
+tools/build_web.py    webui/ -> src/web/index_html_gz.h
+tools/check_version.py  every version pin must agree
+test/                 host unit tests (pio test -e native); test/fakes stands in for the Arduino core, FreeRTOS and the WiFi driver
+examples/Blank/       project template: platformio.ini and a ten line sketch
+examples/Minimal/     app framework: text Frame, launcher, clock, dialog, service
 docs/wiki/            this wiki
 .github/workflows/    CI
 platformio.ini        builds the examples against the library for every target
@@ -39,7 +39,7 @@ Before a release, check on each tier 1 board: the AP appears when no network is 
 
 ## Tests
 
-`pio test -e native` builds each `test/test_*` folder on the host. The tests include the library source they exercise directly. `test/shim/` supplies Arduino and FreeRTOS stand-ins for host tests; `test/fakes/` also models the Arduino core and WiFi driver so `WifiManager.cpp` is tested unchanged. Coverage includes request checks, command parsing and registry, logging, key helpers, project settings, the app registry and WiFi state transitions. The web server and app manager are checked on hardware.
+`pio test -e native` builds each `test/test_*` folder on the host. The tests include the library source they exercise directly. `test/fakes/` stands in for the Arduino core, FreeRTOS and the WiFi driver, so the sources, `WifiManager.cpp` among them, compile unchanged. Coverage includes request checks, command parsing and registry, logging, key helpers, project settings, the app registry and WiFi state transitions. The web server and app manager are checked on hardware.
 
 A new pure function goes into a file without Arduino includes when it can (`Keys.cpp`, `WebGuard.h`), and gets a test.
 

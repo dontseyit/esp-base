@@ -91,7 +91,7 @@ void AppManager::attach(EspBase& base) {
           } else {
             const String id = a[1] == "-" ? String() : a[1];
             String err;
-            if (!applySetting(EspBaseKeys::BootApp, id, err)) {
+            if (!applySetting(Keys::BootApp, id, err)) {
               out.println(err);
             } else if (id.isEmpty()) {
               out.println("boot app cleared");
@@ -123,7 +123,7 @@ void AppManager::attach(EspBase& base) {
 }
 
 bool AppManager::applySetting(const char* key, const String& value, String& err) {
-  if (_base == nullptr || key == nullptr || strcmp(key, EspBaseKeys::BootApp) != 0) {
+  if (_base == nullptr || key == nullptr || strcmp(key, Keys::BootApp) != 0) {
     err = "not an app setting";
     return false;
   }

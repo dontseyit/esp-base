@@ -10,6 +10,8 @@
 
 #include "WebGuard.h"
 
+namespace espbase {
+
 enum class SettingKind : uint8_t {
   Text,    // shown and edited as text
   Secret,  // write-only: the page and the console say only whether it is set
@@ -118,3 +120,5 @@ inline const char* valueError(SettingKind kind, const char* choices, uint16_t ma
 }
 
 }  // namespace SettingsCheck
+
+}  // namespace espbase

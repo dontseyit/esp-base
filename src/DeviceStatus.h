@@ -17,6 +17,8 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
+namespace espbase {
+
 class DeviceStatus {
  public:
   static constexpr size_t kMaxValues = 16;
@@ -56,3 +58,5 @@ class DeviceStatus {
   std::vector<Value> _values;  // guarded by _mutex
   std::vector<Button> _buttons;
 };
+
+}  // namespace espbase

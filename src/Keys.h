@@ -31,16 +31,28 @@ constexpr size_t kMaxKeyLen = 15;  // NVS limit for keys and namespaces
 // slots 2.. use sta<n>_ssid/sta<n>_pass (e.g. sta2_ssid). Tried in slot order.
 constexpr uint8_t kMaxStaSlots = 5;
 
-enum class Type : uint8_t { Text, Secret, Ms, Level };
+// The library's keys, one entry each in Defs[]. "config list|get|set" go by
+// it, and a project's own setting may not take one of these keys.
+enum class Type : uint8_t {
+  Text,
+  Secret,  // config shows it masked
+  Ms,      // int32_t milliseconds
+  Level,   // a LogLevel, stored as a uint8_t
+};
+// The module whose applySetting() checks, stores and applies "config set".
 enum class Owner : uint8_t { Base, Wifi, Apps };
 struct Def {
   const char* key;
   Type type;
   Owner owner;
-  bool atReboot = false;
+  bool atReboot = false;  // a new value applies after a reboot
 };
+// In "config list" order; the last entry's key is nullptr.
 extern const Def Defs[];
+// The key's entry, nullptr when the key is not one of the library's.
 const Def* find(const char* key);
+
+// The rule for every *_pass key, by length: empty, or 8..63 characters (WPA2).
 bool validPassword(size_t length);
 
 const char* slotSsidKey(uint8_t slot, char* buf, size_t len);
@@ -48,12 +60,5 @@ const char* slotPassKey(uint8_t slot, char* buf, size_t len);
 // Recognises slot keys; sets slot (1..kMaxStaSlots) and whether it is the password key.
 bool isSlotKey(const char* key, uint8_t& slot, bool& isPass);
 
-// Keys the built-in "config" command knows about, nullptr terminated.
-extern const char* const All[];
-// Keys whose values are masked in console output (every *_pass key).
-bool isSecret(const char* key);
-
 }  // namespace Keys
 }  // namespace espbase
-
-namespace EspBaseKeys = espbase::Keys;

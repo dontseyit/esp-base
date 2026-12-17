@@ -39,14 +39,14 @@ void setUp() {
   Log.begin(LogClass::kMinRing);  // 512 bytes: a handful of records
   Log.setLevel(LogLevel::Debug);
   Log.setOutput(nullptr);
-  shimMillis() = 0;
+  fakeMillis = 0;
 }
 void tearDown() {}
 
 static void test_prefix_and_sink() {
   Capture sink;
   Log.setOutput(&sink);
-  shimMillis() = 12345;
+  fakeMillis = 12345;
   LOG_I("hello %d", 7);
   TEST_ASSERT_EQUAL_STRING("[   12345][I] hello 7\r\n", sink.out.c_str());
   LogClass::Cursor c = Log.tail();
@@ -124,7 +124,7 @@ static void test_begin_keeps_messages_when_size_unchanged() {
 }
 
 static void test_dump() {
-  shimMillis() = 5;
+  fakeMillis = 5;
   LOG_W("one");
   LOG_E("two");
   Capture out;

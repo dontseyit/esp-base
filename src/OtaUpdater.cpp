@@ -117,7 +117,7 @@ void OtaUpdater::startTrial(uint32_t trialMs) {
   }
   esp_ota_img_states_t state;
   _onTrial = esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK && state == ESP_OTA_IMG_PENDING_VERIFY;
-  _trialEndsAt = millis() + trialMs;
+  _trialEndsAt = trialMs;
   if (_onTrial && trialMs > 0) {
     LOG_I("ota: new firmware on trial for %lu s; a reset before then returns to the previous firmware",
           static_cast<unsigned long>(trialMs / 1000));
@@ -137,7 +137,7 @@ void OtaUpdater::keep() {
 }
 
 void OtaUpdater::loop() {
-  if (_onTrial && static_cast<int32_t>(millis() - _trialEndsAt) >= 0) {
+  if (_onTrial && millis() >= _trialEndsAt) {
     keep();
   }
   if (!_enabled) {

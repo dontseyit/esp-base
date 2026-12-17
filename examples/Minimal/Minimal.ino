@@ -61,8 +61,8 @@ void setup() {
   cfg.staTimeoutMs = 20000;        // STA attempt before AP fallback
   cfg.statusLedPin = LED_PIN;      // -1 = none
   cfg.httpPort = 80;
-  cfg.consolePath = "/";
-  cfg.appPage = "/app/";
+  cfg.consolePath = "/";           // the console page; "/console" frees "/" for a portal of your own, "" serves none
+  cfg.appPage = "/app/";           // the page below, linked from the tab bar
   cfg.appPageTitle = "Demo";
   cfg.otaEnabled = true;
   cfg.otaPassword = "";            // set one before shipping

@@ -51,11 +51,11 @@ struct EspBaseConfig {
   // Web console (compile the web server out with -DESPBASE_NO_WEB) ----------
   uint16_t httpPort = 80;
   uint8_t maxWsClients = 4;  // oldest client is dropped beyond this
-  bool webUi = true;         // serve the built-in page at "/"; false = bring your own UI over the same /api and /ws
-  String consolePath = "/";  // where the page is served; empty = no page
-  String apLandingTab = "";
-  String appPage = "";
-  String appPageTitle = "App";
+  bool webUi = true;         // false = no built-in page, like consolePath = "": bring your own UI over the same /api and /ws
+  String consolePath = "/";  // where the page is served; "/console" frees "/" for a page of the project's own, "" serves none (the API and /ws stay)
+  String apLandingTab = "";  // tab the page opens on while the device is its own AP (fallback or AP mode): "" = Console, "wifi", "settings", "device"
+  String appPage = "";       // a page of the project's own, linked from the tab bar; must be under /app/, which the console login covers
+  String appPageTitle = "App";  // the link's text
   String webPassword =
       "";  // page, API and POST /update password (HTTP digest, user "admin"), 8..63 chars; empty = open. Key "web_pass" overrides it.
 

@@ -11,7 +11,7 @@ Common ground for ESP32 projects. A fresh ESP32, ESP32-S3 or ESP32-C3 board gets
 
 esp-base is a framework rather than a library: it owns the boot sequence, the loop, the WiFi driver, the web server and the console, and your project plugs in through a config struct, callbacks, commands, routes and apps. Pins, display, input, partitions and USB flags stay with your project. Everything lives in the `espbase` namespace, and each optional module has a compile-time switch.
 
-The same code builds for ESP32, ESP32-S3 and ESP32-C3 (hardware tested) and for ESP32-C6, ESP32-S2 and ESP32-P4 (build tested). On the P4, WiFi is provided by a second chip (ESP-Hosted).
+The same code builds for ESP32, ESP32-S3 and ESP32-C3 (hardware tested) and for ESP32-C6, ESP32-S2 and ESP32-P4 (build tested). On the P4 the WiFi is a second chip (ESP-Hosted) that your project powers and wires; it has run that way on an M5Stack Tab5.
 
 ## Documentation
 

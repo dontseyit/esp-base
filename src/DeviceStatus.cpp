@@ -4,6 +4,8 @@
 
 #include "Log.h"
 
+namespace espbase {
+
 void DeviceStatus::begin() {
   if (_mutex == nullptr) {
     _mutex = xSemaphoreCreateMutex();
@@ -112,3 +114,5 @@ void DeviceStatus::writeJson(JsonObject obj) {
   }
   unlock();
 }
+
+}  // namespace espbase

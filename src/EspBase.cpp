@@ -74,11 +74,11 @@ bool EspBase::begin(const EspBaseConfig& cfg) {
 
   Log.begin(_cfg.logBufferBytes, _cfg.logOutput);
   Log.setLevel(_cfg.logLevel);
-  _store.begin(EspBaseKeys::Namespace);
+  _store.begin(Keys::Namespace);
   _settings.begin(_store);
   _status.begin();
-  if (_store.has(EspBaseKeys::LogLevelKey)) {
-    const uint8_t lvl = _store.getUChar(EspBaseKeys::LogLevelKey, static_cast<uint8_t>(_cfg.logLevel));
+  if (_store.has(Keys::LogLevelKey)) {
+    const uint8_t lvl = _store.getUChar(Keys::LogLevelKey, static_cast<uint8_t>(_cfg.logLevel));
     if (lvl <= static_cast<uint8_t>(LogLevel::Debug)) {
       Log.setLevel(static_cast<LogLevel>(lvl));
     }
@@ -107,7 +107,7 @@ bool EspBase::begin(const EspBaseConfig& cfg) {
 #ifndef ESPBASE_NO_WEB
   _ota.serveUploads(_web);
 #endif
-  _cfg.otaEnabled = _ota.enabled();
+  _cfg.otaEnabled = _ota.enabled();  // off on a one-slot partition table; info and /api/info report it
   _wifi.onConnected([this]() { _ota.onNetworkUp(_wifi.mdnsRunning()); });
   _wifi.onApStarted([this]() { _ota.onNetworkUp(_wifi.mdnsRunning()); });
 #endif
@@ -327,7 +327,7 @@ void EspBase::registerBuiltins() {
             return;
           }
           String err;
-          if (setConfig(*EspBaseKeys::find(EspBaseKeys::LogLevelKey), a[1], err)) {
+          if (setConfig(*Keys::find(Keys::LogLevelKey), a[1], err)) {
             out.printf("log level set to %s (persisted)\r\n", LogClass::levelName(Log.level()));
           } else {
             out.println(err);
@@ -403,8 +403,8 @@ void EspBase::wifiCommand(const CmdArgs& a, Print& out) {
   }
 }
 
-void EspBase::showConfigKey(const EspBaseKeys::Def& def, bool skipUnset, Print& out) {
-  using EspBaseKeys::Type;
+void EspBase::showConfigKey(const Keys::Def& def, bool skipUnset, Print& out) {
+  using Keys::Type;
   const char* key = def.key;
   if (!_store.has(key)) {
     if (!skipUnset) {
@@ -423,9 +423,9 @@ void EspBase::showConfigKey(const EspBaseKeys::Def& def, bool skipUnset, Print& 
 
 // "config set" of a library key. The module that owns the key checks, stores
 // and applies the value; EspBase owns the rest.
-bool EspBase::setConfig(const EspBaseKeys::Def& def, const String& value, String& err) {
-  using EspBaseKeys::Owner;
-  using EspBaseKeys::Type;
+bool EspBase::setConfig(const Keys::Def& def, const String& value, String& err) {
+  using Keys::Owner;
+  using Keys::Type;
   if (def.owner == Owner::Wifi) {
     return _wifi.applySetting(def.key, value, err);
   }
@@ -444,13 +444,13 @@ bool EspBase::setConfig(const EspBaseKeys::Def& def, const String& value, String
     Log.setLevel(lvl);
     ok = _store.setUChar(def.key, static_cast<uint8_t>(lvl));
   } else if (def.type == Type::Secret) {
-    if (!EspBaseKeys::validPassword(value.length())) {
+    if (!Keys::validPassword(value.length())) {
       err = String(def.key) + " must be empty or 8..63 chars";
       return false;
     }
     ok = _store.setString(def.key, value);
   } else if (def.type == Type::Text) {
-    if (strcmp(def.key, EspBaseKeys::Hostname) == 0 && !validHostname(value)) {
+    if (strcmp(def.key, Keys::Hostname) == 0 && !validHostname(value)) {
       err = "hostname must be 1..32 letters, digits or '-', not starting or ending with '-'";
       return false;
     }
@@ -476,7 +476,7 @@ void EspBase::showSetting(const SettingDef& def, Print& out) {
 
 void EspBase::configCommand(const CmdArgs& a, Print& out) {
   if (!a.has(0) || a.is(0, "list")) {
-    for (const EspBaseKeys::Def* d = EspBaseKeys::Defs; d->key != nullptr; ++d) {
+    for (const Keys::Def* d = Keys::Defs; d->key != nullptr; ++d) {
       showConfigKey(*d, slotOf(d->key) > 1, out);  // unset backup slots are noise
     }
     for (size_t i = 0; i < _settings.count(); ++i) {
@@ -509,7 +509,7 @@ void EspBase::configCommand(const CmdArgs& a, Print& out) {
     }
     return;
   }
-  const EspBaseKeys::Def* entry = EspBaseKeys::find(key.c_str());
+  const Keys::Def* entry = Keys::find(key.c_str());
   if (entry == nullptr) {
     out.println("unknown key (see: config list)");
     return;
