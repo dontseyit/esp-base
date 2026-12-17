@@ -8,19 +8,20 @@ esp-base is a framework: it owns the boot sequence, the loop and the device-wide
 
 | Module | Responsibility | Source | Switch |
 | --- | --- | --- | --- |
-| `EspBase` | Facade. Owns the modules, runs `begin()` and `loop()`, built-in commands, device info, status LED, NTP, deferred reboot. | `EspBase.*` | |
+| `EspBase` | Facade. Owns the modules, runs `begin()` and `loop()`, built-in commands, device info, status LED, deferred reboot. | `EspBase.*` | |
 | `Log` | `LOG_x` macros, serial sink, ring buffer. | `Log.*` | |
 | `ConfigStore`, `Keys` | Mutex protected wrapper over `Preferences` (NVS); the persisted key names. | `ConfigStore.*`, `Keys.*` | |
 | `Console` | Command registry: `addCommand()`, `execute()`, `poll(Serial)`. | `Console.*` | |
 | `ProjectSettings` | Project-defined settings, persisted through `ConfigStore`, with task-safe updates and change callbacks. | `ProjectSettings.*`, `SettingsCheck.h` | |
 | `DeviceStatus` | Project values and buttons shown in the Device tab. | `DeviceStatus.*` | |
+| `TimeSync` | Wall clock: NTP, the browser's clock, `time set`, time zone, sync callback. | `TimeSync.*` | |
 | `WifiManager` | Radio modes, stored networks, state machine, AP with captive DNS, mDNS, scan. | `WifiManager.*`, `WifiNaming.h`, `ApNotice.h` | |
 | `WebConsole` | HTTP server, WebSocket, `/api` routes, embedded page, login. | `WebConsole.*`, `web/index_html_gz.h` | `ESPBASE_NO_WEB` |
 | `OtaUpdater` | ArduinoOTA, browser uploads, and rollback protection for trial firmware. | `OtaUpdater.*` | `ESPBASE_NO_OTA` |
 | `AppRegistry`, `AppManager` | App registration, lifecycle, scheduling, navigation. | `App.h`, `AppRegistry.cpp`, `AppManager.*` | `ESPBASE_NO_APPS` |
 | `ChipInfo` | The only place with `SOC_*` and `CONFIG_IDF_TARGET` checks. | `ChipInfo.h` | |
 
-Reach them through `base.console()`, `base.wifi()`, `base.config()`, `base.web()` (the `AsyncWebServer`), `base.webConsole()`, `base.settings()`, `base.status()`, `base.apps()` and `base.ota()`.
+Reach them through `base.console()`, `base.wifi()`, `base.config()`, `base.web()` (the `AsyncWebServer`), `base.webConsole()`, `base.settings()`, `base.status()`, `base.timeSync()`, `base.apps()` and `base.ota()`.
 
 `ChipInfo` is usable from project code too:
 
@@ -45,7 +46,7 @@ These are process wide. A project that uses esp-base accepts them.
 | `WiFi.setHostname()` | From `cfg.hostname` or the stored `hostname` key. |
 | `DefaultHeaders` of ESPAsyncWebServer | `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy` on every response, your routes included. |
 | `ArduinoOTA`, `MDNS` | Owned by `OtaUpdater` and `WifiManager`. Add mDNS services with `MDNS.addService()` after the station is up. |
-| SNTP | `configTzTime()` on every station connect while `cfg.ntpServer` is set. |
+| SNTP, `TZ` | The time zone at `begin()`; `configTzTime()` on every station connect while an NTP server is set; the sync notification callback. |
 
 ## Tasks and hand-offs
 
@@ -56,10 +57,12 @@ flowchart LR
   EV["network event task: WiFi.onEvent"] -->|event queue| WM
   TCP["async_tcp task: HTTP and WebSocket"] -->|command queue| WC
   TCP -->|credentials, settings, flags| WM
+  SNTP["SNTP task"] -->|flag| TS
+  TCP -->|browser time, settings| TS
   ANY["any task: LOG_x"] -->|mutex| RING[(log ring)]
   RING -->|per-client cursor| WC
   subgraph LOOP["loop task: base.loop()"]
-    WM[WifiManager] --> WC[WebConsole] --> AM[AppManager] --> OT[OtaUpdater]
+    WM[WifiManager] --> TS[TimeSync] --> WC[WebConsole] --> AM[AppManager] --> OT[OtaUpdater]
   end
 ```
 
@@ -75,11 +78,12 @@ What this means for your code:
 `base.loop()` runs these in order, and none of them waits:
 
 1. `WifiManager` starts the driver on the first call, drains WiFi events, applies queued credential and setting changes, runs its timers.
-2. `ProjectSettings` applies the changes the web server handed over and runs the change callbacks.
-3. `WebConsole` handles WebSocket connects, runs pending commands, streams new log lines, drops the oldest client beyond the limit.
-4. `AppManager` delivers input, ticks apps, draws, applies one navigation transition, checks the idle timeout.
-5. `OtaUpdater` keeps an updated firmware once its trial is over, runs `ArduinoOTA.handle()` and reboots after a finished web upload.
-6. Status LED and any scheduled reboot.
+2. `TimeSync` applies a changed zone or server, notes an NTP sync, then a browser's clock.
+3. `ProjectSettings` applies the changes the web server handed over and runs the change callbacks.
+4. `WebConsole` handles WebSocket connects, runs pending commands, streams new log lines, drops the oldest client beyond the limit.
+5. `AppManager` delivers input, ticks apps, draws, applies one navigation transition, checks the idle timeout.
+6. `OtaUpdater` keeps an updated firmware once its trial is over, runs `ArduinoOTA.handle()` and reboots after a finished web upload.
+7. Status LED and any scheduled reboot.
 
 `begin()` returns within a few milliseconds. The WiFi driver starts on the first `loop()` call. Where WiFi is a second chip, that call can take about 2 s while the other chip starts. Call `base.console().poll(Serial)` after `base.loop()`.
 

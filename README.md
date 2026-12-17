@@ -5,7 +5,7 @@ Common ground for ESP32 projects. A fresh ESP32, ESP32-S3 or ESP32-C3 board gets
 - WiFi station with AP fallback and captive portal, up to five stored networks, three radio modes and mDNS.
 - A console on the serial port and in the browser: live logs, commands, WiFi setup and firmware upload.
 - OTA updates through espota or the browser, with optional passwords and rollback after a failed trial boot.
-- Persistent settings in NVS, structured logging with a ring buffer, NTP time, and project-defined settings in the browser.
+- Persistent settings in NVS, structured logging with a ring buffer, the time of day from NTP or the browser, and project-defined settings in the browser.
 - A Device tab for project values and buttons, and a link to a project page under `/app/`, behind the same login.
 - An optional app framework with a navigation stack for building the product on top.
 

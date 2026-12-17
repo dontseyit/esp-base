@@ -23,7 +23,7 @@ Each line looks like `[   12345][I] message`: milliseconds since boot, then the 
 - Lines logged before `base.begin()` are kept in the ring and reach the console later. They are not printed to Serial.
 - The Arduino core's own `log_x` messages bypass `Log` and go to the UART; their level is set with `CORE_DEBUG_LEVEL`.
 - USB CDC boards: call `Serial.setTxTimeoutMs(0)` after `Serial.begin()`. Otherwise writes wait for a USB host and stall `loop()`.
-- Timestamps are milliseconds since boot. Wall-clock time comes from NTP (`cfg.ntpServer`, `cfg.timezone`), is shown by the `time` command and in `/api/info`, and is available to your code through `time()` and `localtime_r()` once synced.
+- Timestamps are milliseconds since boot. For the time of day see [Time](#time).
 
 ## ConfigStore
 
@@ -55,10 +55,35 @@ Namespace `espbase`. A stored key overrides the matching `EspBaseConfig` field.
 | `hostname` | `config set` | after a reboot |
 | `ap_pass` | `config set` | after a reboot |
 | `web_pass` | `config set` | after a reboot |
+| `ntp_server`, `tz` | WiFi tab, `config set` | immediately |
 | `log_lvl` | `log level` | immediately |
 | `boot_app` | `app boot`, `config set`, replacing the root app | next start |
 
 `config list` shows every key with secrets masked. A value with spaces goes in quotes: `config set city "New York"`. `config set` validates WiFi keys the same way the WiFi tab does, accepts only letters, digits and `-` in a hostname, and only a registered app's id in `boot_app` (`""` clears it).
+
+## Time
+
+The device's clock is set by whichever of these comes first, and the `time` command, `info` and `/api/info` say which one it was:
+
+| Source | When |
+| --- | --- |
+| `ntp` | The station is connected and `ntp_server` is not empty. Synced on every connect and every 3 hours. |
+| `browser` | The console page connects and NTP has not set the clock. This is how a device that is only an access point gets the time. |
+| `manual` | `time set 2026-12-17 18:30:00`, in local time. |
+| `rtc` | The clock was right before any sync: it ran through a reboot, or the project set it before `begin()`. |
+| `none` | Not set yet. |
+
+NTP replaces any other source, and the browser never replaces NTP. Times before the firmware was built are refused from the browser and from `time set`.
+
+The time zone is a POSIX TZ string, `CET-1CEST,M3.5.0,M10.5.0/3` for Berlin. Names like `Europe/Berlin` are refused, because the C library would take them for UTC. Set it in the WiFi tab or with `config set tz <string>`.
+
+In your code, read the time with `time()` and `localtime_r()`. React to a sync with a callback, which runs on the loop task once per sync:
+
+```cpp
+base.onTimeSynced([](time_t utc) { rtc.write(utc); });   // your RTC chip
+```
+
+A project with an RTC chip sets the system time from it with `settimeofday()` before `base.begin()`.
 
 ## Project settings
 
@@ -107,7 +132,7 @@ base.settings().onChange([](const char* key) { LOG_I("setting %s changed", key);
 | `staTimeoutMs` | `20000` | Per network connect attempt. |
 | `reconnectTimeoutMs` | `60000` | Retries after a lost link before the AP; 0 = AP at once. |
 | `apRetryIntervalMs` | `60000` | Retry rounds in AP fallback; 0 = never. |
-| `ntpServer`, `timezone` | `"pool.ntp.org"`, `"UTC0"` | SNTP server, synced on every station connect; empty = no time sync. POSIX TZ string, e.g. `CET-1CEST,M3.5.0,M10.5.0/3`. |
+| `ntpServer`, `timezone` | `"pool.ntp.org"`, `"UTC0"` | SNTP server, empty = no NTP, and a POSIX TZ string. The stored keys `ntp_server` and `tz` override them. See [Time](#time). |
 | `statusLedPin`, `statusLedActiveLow` | `-1`, `false` | Optional status LED. |
 | `httpPort` | `80` | Web console port. |
 | `consolePath` | `"/"` | Where the console page is served. Another path such as `"/console"` frees `/` for a portal of your own, and `""` serves no page. The API and `/ws` stay either way. See [Your own portal](Console-and-API.md#your-own-portal). |

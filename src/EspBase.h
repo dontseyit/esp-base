@@ -21,6 +21,7 @@
 #include "EspBaseConfig.h"
 #include "Keys.h"
 #include "Log.h"
+#include "TimeSync.h"
 #include "WifiManager.h"
 #ifndef ESPBASE_NO_WEB
 #include "WebConsole.h"
@@ -44,6 +45,9 @@ class EspBase {
   Console& console() { return _console; }
   WifiManager& wifi() { return _wifi; }
   ConfigStore& config() { return _store; }
+  TimeSync& timeSync() { return _time; }
+  // Runs on the loop task each time the clock is set (NTP, browser, "time set"), e.g. to write an RTC chip.
+  void onTimeSynced(TimeSync::Callback cb) { _time.onSynced(std::move(cb)); }
 #ifndef ESPBASE_NO_WEB
   WebConsole& webConsole() { return _web; }
   AsyncWebServer& web() { return _web.server(); }  // valid after begin()
@@ -79,6 +83,7 @@ class EspBase {
   EspBaseConfig _cfg;
   ConfigStore _store;
   Console _console;
+  TimeSync _time;
   WifiManager _wifi;
 #ifndef ESPBASE_NO_WEB
   WebConsole _web;

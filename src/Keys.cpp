@@ -70,6 +70,8 @@ const Def Defs[] = {
     {StaTimeout, Type::Ms, Owner::Wifi},
     {ReconnTimeout, Type::Ms, Owner::Wifi},
     {ApRetry, Type::Ms, Owner::Wifi},
+    {NtpServer, Type::Text, Owner::Time},
+    {Timezone, Type::Text, Owner::Time},
 #ifndef ESPBASE_NO_APPS
     {BootApp, Type::Text, Owner::Apps, true},
 #endif

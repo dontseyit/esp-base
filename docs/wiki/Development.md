@@ -35,7 +35,7 @@ pio test -e native                        # host unit tests
 
 To try the template as a consumer would, copy `examples/Blank` somewhere and change its `lib_deps` to `symlink:///path/to/esp-base`.
 
-Before a release, check on each tier 1 board: the AP appears when no network is reachable, the captive portal opens, `wifi set` connects without a reboot, the device reconnects after a router power cycle, `time` shows the clock after the first connection, four console clients work at once, free heap is stable after an hour of logging, espota and browser OTA both succeed, a wrong OTA password is rejected, and an update that crashes in `setup()` rolls back.
+Before a release, check on each tier 1 board: the AP appears when no network is reachable, the captive portal opens, `wifi set` connects without a reboot, the device reconnects after a router power cycle, `time` shows the clock from `ntp` after the first connection and from `browser` when the console is opened on the access point, four console clients work at once, free heap is stable after an hour of logging, espota and browser OTA both succeed, a wrong OTA password is rejected, and an update that crashes in `setup()` rolls back.
 
 ## Tests
 

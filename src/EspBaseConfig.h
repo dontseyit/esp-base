@@ -41,7 +41,8 @@ struct EspBaseConfig {
   uint32_t apRetryIntervalMs = 60000;   // in AP fallback: retry every stored network this often; 0 = never (manual "wifi reconnect")
 
   // Time ---------------------------------------------------------------------
-  String ntpServer = "pool.ntp.org";  // SNTP server, synced whenever the station connects; empty = no time sync
+  // Persisted keys override these defaults: "ntp_server", "tz".
+  String ntpServer = "pool.ntp.org";  // SNTP server, synced whenever the station connects; empty = no NTP
   String timezone = "UTC0";           // POSIX TZ string, e.g. "CET-1CEST,M3.5.0,M10.5.0/3"
 
   // Hardware -----------------------------------------------------------------

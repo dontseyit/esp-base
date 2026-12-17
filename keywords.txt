@@ -27,6 +27,8 @@ ProjectSettings	KEYWORD1
 SettingDef	KEYWORD1
 SettingKind	KEYWORD1
 DeviceStatus	KEYWORD1
+TimeSync	KEYWORD1
+TimeSource	KEYWORD1
 
 #######################################
 # Methods and Functions (KEYWORD2)
@@ -51,6 +53,8 @@ onConnected	KEYWORD2
 onDisconnected	KEYWORD2
 onApStarted	KEYWORD2
 onScanDone	KEYWORD2
+onTimeSynced	KEYWORD2
+timeSync	KEYWORD2
 setCredentials	KEYWORD2
 addCredentials	KEYWORD2
 startScan	KEYWORD2

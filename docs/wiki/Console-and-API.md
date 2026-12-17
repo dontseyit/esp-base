@@ -23,7 +23,7 @@ Open `http://<hostname>.local/` or `http://192.168.4.1/`. The page is a single g
 | --- | --- |
 | `help` | List every command. |
 | `info`, `heap` | Device summary (the JSON of `GET /api/info`), heap statistics. |
-| `time` | Local time from NTP, or why there is none yet. |
+| `time`, `time set <YYYY-MM-DD HH:MM:SS>` | Local time and where it came from; set it by hand. See [Time](Logging-and-Config.md#time). |
 | `reboot`, `factory-reset` | Restart, or erase the `espbase` namespace and restart. |
 | `wifi ...` | Networks, mode, scan. See [WiFi](WiFi.md#managing-networks). |
 | `config list\|get\|set` | Persisted keys, the project's settings among them. See [Logging and config](Logging-and-Config.md#key-reference). |
@@ -120,7 +120,9 @@ base.web().on("/", HTTP_GET, [](AsyncWebServerRequest* r) { r->send(200, "text/h
 | Route | Description |
 | --- | --- |
 | `GET /` | The console page, at `cfg.consolePath` (`/` by default) unless `cfg.webUi` is false; `Content-Encoding: gzip`, `ETag` and `Cache-Control: no-cache` (304 on revalidation). Without a password, a disallowed Host is redirected to the device's IP. |
-| `GET /api/info` | JSON: `chip`, `target`, `rev`, `cores`, `cpuMhz`, `flash`, `heap{free,min,maxAlloc,total}`, `psram{size,free}`, `sketch{size,free}`, `uptime`, `time`, `hostname`, `mac`, `wifi{mode,state,ssid,ip,rssi,ap{ssid,ip,clients}}`, `fw`, `build`, `lib`, `core`, `idf`, `reset`, `ota`, `ws`, `log`, and `landing` or `app{path,title}` when configured. |
+| `GET /api/info` | JSON: `chip`, `target`, `rev`, `cores`, `cpuMhz`, `flash`, `heap{free,min,maxAlloc,total}`, `psram{size,free}`, `sketch{size,free}`, `uptime`, `time`, `timeSource`, `hostname`, `mac`, `wifi{mode,state,ssid,ip,rssi,ap{ssid,ip,clients}}`, `fw`, `build`, `lib`, `core`, `idf`, `reset`, `ota`, `ws`, `log`, and `landing` or `app{path,title}` when configured. |
+| `GET /api/time` | `{"time","source":"none\|rtc\|manual\|browser\|ntp","tz","ntpServer"}`. `time` is local, `""` until the clock is set. |
+| `POST /api/time` | Any of `{"tz","ntpServer"}`, validated, persisted and applied without a reboot. 400 with an `error` on the first invalid field. |
 | `GET /api/log` | The ring buffer as text. |
 | `GET /api/ws-ticket` | `{"ticket":"..."}`, a single-use WebSocket ticket valid for 30 s. |
 | `GET /api/wifi` | `{"mode","state","ssid","ip","rssi","ap":{...},"settings":{"staTimeoutMs","reconnectTimeoutMs","apRetryIntervalMs"},"maxSlots":5,"networks":[{"slot","ssid","hasPassword"}]}`. |
@@ -149,6 +151,7 @@ Connect to `/ws?t=<ticket>` with a ticket from `GET /api/ws-ticket`. Each ticket
 | server to client | `{"t":"log","l":"I","ms":1234,"m":"..."}`, level `E`, `W`, `I` or `D` |
 | client to server | `{"t":"cmd","c":"wifi status"}` |
 | server to client | `{"t":"out","m":"..."}`, the command's output |
+| client to server | `{"t":"time","utc":1797500000}`, the browser's clock in seconds since 1970. The page sends it on connect; it is ignored once NTP has set the clock. |
 
 A new client first receives the ring buffer, then live lines. A client that falls behind loses lines and gets one warning saying how many, so it never stalls the device. Beyond 4 clients the oldest is dropped.
 

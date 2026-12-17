@@ -20,7 +20,7 @@
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === b));
     document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === name));
     if (name === 'info') refreshInfo();
-    if (name === 'wifi') loadWifi();
+    if (name === 'wifi') { loadWifi(); loadTime(); }
     if (name === 'settings') loadSettings();
     if (name === 'device') loadStatus();
     if (name === 'console') cmdEl.focus();
@@ -63,7 +63,13 @@
     let ticket = '';
     try { ticket = (await api('/api/ws-ticket')).ticket || ''; } catch (e) { /* unreachable: the socket fails and retries */ }
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws?t=' + encodeURIComponent(ticket));
-    ws.onopen = () => { dot.classList.add('on'); retryMs = 1000; push({ l: 'C', m: 'console connected' }); };
+    ws.onopen = () => {
+      dot.classList.add('on');
+      retryMs = 1000;
+      push({ l: 'C', m: 'console connected' });
+      // The device's clock, when it has no NTP to set it (its own access point, say).
+      ws.send(JSON.stringify({ t: 'time', utc: Math.round(Date.now() / 1000) }));
+    };
     ws.onmessage = (ev) => {
       let msg;
       try { msg = JSON.parse(ev.data); } catch (e) { return; }
@@ -264,6 +270,23 @@
       msg('#setmsg', j.ok ? 'applied' : j.error || 'rejected', !j.ok);
       if (j.ok) loadWifi();
     } catch (err) { msg('#setmsg', 'request failed', true); }
+  });
+
+  async function loadTime() {
+    let t;
+    try { t = await api('/api/time'); } catch (e) { return; }
+    if (t.error) return;
+    $('#tz').value = t.tz;
+    $('#ntpServer').value = t.ntpServer;
+    $('#timenow').textContent = t.time ? t.time + ' (' + t.source + ')' : 'not set';
+  }
+  $('#timeform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const j = await post('/api/time', { tz: $('#tz').value.trim(), ntpServer: $('#ntpServer').value.trim() });
+      msg('#timemsg', j.ok ? 'applied' : j.error || 'rejected', !j.ok);
+      if (j.ok) setTimeout(loadTime, 300);  // the device applies it a moment later
+    } catch (err) { msg('#timemsg', 'request failed', true); }
   });
 
   // ---- settings ----------------------------------------------------------

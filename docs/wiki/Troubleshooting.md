@@ -29,7 +29,8 @@
 | The browser keeps asking for the password | five wrong passwords from your address lock it out for 30 s | wait 30 s, log in as `admin` |
 | Build stops with "esp-base needs Arduino core 3.x" | the stock `espressif32` platform or an `esp32` boards package 2.x | use the pioarduino platform (see Getting started) or the `esp32` package 3.x |
 | Arduino IDE: "Frame does not name a type" in your app | `Frame` must be defined inside `namespace espbase` | wrap the struct in `namespace espbase { ... }` |
-| `time` says "not synced yet" | SNTP needs a station connection and a few seconds | check `wifi status`; in AP only mode there is no NTP |
+| `time` says "not set yet" | NTP needs a station connection and a few seconds | check `wifi status`; without one, open the console page or use `time set` |
+| The clock is off by whole hours | no time zone is stored, so local time is UTC | `config set tz <POSIX TZ string>`, see [Time](Logging-and-Config.md#time) |
 | Forgot the console password | it is stored in NVS | on the serial console: `config set web_pass ""`, then `reboot`; or `factory-reset` |
 | No live log, "WebSocket ... refused" in the serial log | a page cached from older firmware connects without a ticket | reload the page |
 

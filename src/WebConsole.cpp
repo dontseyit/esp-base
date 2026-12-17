@@ -266,6 +266,29 @@ void WebConsole::setupRoutes() {
     request->send(response);
   });
 
+  s.on("/api/time", HTTP_GET, [this](AsyncWebServerRequest* request) {
+    AsyncJsonResponse* response = new AsyncJsonResponse();
+    _base->timeSync().writeJson(response->getRoot().to<JsonObject>());
+    response->setLength();
+    request->send(response);
+  });
+
+  // {"tz"?,"ntpServer"?}: checked and stored here, applied by the loop task.
+  s.on("/api/time", HTTP_POST, [this](AsyncWebServerRequest* request, JsonVariant& json) {
+    TimeSync& time = _base->timeSync();
+    String err;
+    const bool ok = (json["tz"].isNull() || time.applySetting(Keys::Timezone, json["tz"].as<String>(), err)) &&
+                    (json["ntpServer"].isNull() || time.applySetting(Keys::NtpServer, json["ntpServer"].as<String>(), err));
+    JsonDocument doc;
+    doc["ok"] = ok;
+    if (!ok) {
+      doc["error"] = err;
+    }
+    String body;
+    serializeJson(doc, body);
+    request->send(ok ? 200 : 400, "application/json", body);
+  }).setMaxContentLength(kMaxJsonBody);
+
   s.on("/api/log", HTTP_GET, [](AsyncWebServerRequest* request) {
     AsyncResponseStream* stream = request->beginResponseStream("text/plain");
     Log.dump(*stream);
@@ -456,6 +479,10 @@ void WebConsole::onWsEvent(AsyncWebSocket* server, AsyncWebSocketClient* client,
         return;
       }
       const char* t = doc["t"] | "";
+      if (strcmp(t, "time") == 0) {
+        _base->timeSync().offerBrowserTime(doc["utc"] | uint32_t{0});
+        return;
+      }
       const char* c = doc["c"] | "";
       if (strcmp(t, "cmd") != 0 || *c == '\0') {
         return;

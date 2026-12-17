@@ -101,6 +101,18 @@
             <div class="row"><button type="submit" class="primary">Apply</button></div>
             <p id="setmsg" class="msg"></p>
           </form>
+          <h3>Time</h3>
+          <form id="timeform" class="stack">
+            <p class="hint">Device clock: <span id="timenow">&ndash;</span></p>
+            <label>Time zone, as a POSIX TZ string
+              <input id="tz" maxlength="63" required spellcheck="false" autocapitalize="off" placeholder="CET-1CEST,M3.5.0,M10.5.0/3">
+            </label>
+            <label>NTP server (empty = no NTP)
+              <input id="ntpServer" maxlength="63" spellcheck="false" autocapitalize="off" placeholder="pool.ntp.org">
+            </label>
+            <div class="row"><button type="submit" class="primary">Apply</button></div>
+            <p id="timemsg" class="msg" role="status"></p>
+          </form>
         </div>
       </div>
     </section>

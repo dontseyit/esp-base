@@ -1,9 +1,7 @@
 #include "EspBase.h"
 
 #include <esp_arduino_version.h>
-#include <esp_sntp.h>
 #include <esp_system.h>
-#include <time.h>
 
 #include "WebGuard.h"
 
@@ -45,24 +43,6 @@ const char* resetReasonName(esp_reset_reason_t r) {
     default: return "other";
   }
 }
-
-// Local time as "YYYY-MM-DD HH:MM:SS"; empty (returns 0) until SNTP has set the clock.
-size_t timeString(char* buf, size_t len) {
-  const time_t now = time(nullptr);
-  if (now < 1000000000) {  // 2001: the clock still counts from boot
-    buf[0] = '\0';
-    return 0;
-  }
-  struct tm tm;
-  localtime_r(&now, &tm);
-  return strftime(buf, len, "%Y-%m-%d %H:%M:%S", &tm);
-}
-
-void onTimeSynced(struct timeval*) {  // SNTP task
-  char buf[24];
-  timeString(buf, sizeof(buf));
-  LOG_I("time: synced, %s", buf);
-}
 }  // namespace
 
 bool EspBase::begin(const EspBaseConfig& cfg) {
@@ -95,7 +75,9 @@ bool EspBase::begin(const EspBaseConfig& cfg) {
     digitalWrite(_cfg.statusLedPin, _cfg.statusLedActiveLow ? HIGH : LOW);
   }
 
+  _time.begin(_cfg, _store);
   _wifi.begin(_cfg, _store);
+  _wifi.onConnected([this]() { _time.onNetworkUp(); });
   registerBuiltins();
 #ifndef ESPBASE_NO_WEB
   _web.attachSettings(_settings);
@@ -111,12 +93,6 @@ bool EspBase::begin(const EspBaseConfig& cfg) {
   _wifi.onConnected([this]() { _ota.onNetworkUp(_wifi.mdnsRunning()); });
   _wifi.onApStarted([this]() { _ota.onNetworkUp(_wifi.mdnsRunning()); });
 #endif
-  if (!_cfg.ntpServer.isEmpty()) {
-    // configTzTime() restarts SNTP, so every (re)connect re-arms it; the sync itself is asynchronous.
-    esp_sntp_set_time_sync_notification_cb(onTimeSynced);
-    _wifi.onConnected([this]() { configTzTime(_cfg.timezone.c_str(), _cfg.ntpServer.c_str()); });
-    LOG_I("time: ntp %s, tz %s", _cfg.ntpServer.c_str(), _cfg.timezone.c_str());
-  }
 #ifndef ESPBASE_NO_APPS
   _apps.attach(*this);
 #endif
@@ -131,6 +107,7 @@ void EspBase::loop() {
     return;
   }
   _wifi.loop();
+  _time.loop();
   _settings.loop();
 #ifndef ESPBASE_NO_WEB
   _web.loop();
@@ -212,8 +189,9 @@ void EspBase::writeInfo(JsonObject o) {
   sketch["free"] = ESP.getFreeSketchSpace();
   o["uptime"] = millis() / 1000;
   char now[24];
-  timeString(now, sizeof(now));
-  o["time"] = now;  // "" until synced
+  _time.format(now, sizeof(now));
+  o["time"] = now;  // "" until the clock is set
+  o["timeSource"] = TimeSync::sourceName(_time.source());
   o["hostname"] = _wifi.hostname();
   o["mac"] = _wifi.macAddress();
   _wifi.writeJson(o["wifi"].to<JsonObject>());
@@ -287,15 +265,22 @@ void EspBase::registerBuiltins() {
 
   _console.addCommand(
       "time",
-      [this](const CmdArgs&, Print& out) {
+      [this](const CmdArgs& a, Print& out) {
+        if (a.is(0, "set")) {
+          String err;
+          if (!_time.setManual((a.has(2) ? a[1] + " " + a[2] : a[1]).c_str(), err)) {
+            out.println(err);
+            return;
+          }
+        }
         char now[24];
-        if (timeString(now, sizeof(now)) > 0) {
-          out.printf("%s (%s)\r\n", now, _cfg.timezone.c_str());
+        if (_time.format(now, sizeof(now)) > 0) {
+          out.printf("%s (%s, from %s)\r\n", now, _time.timezone().c_str(), TimeSync::sourceName(_time.source()));
         } else {
-          out.println(_cfg.ntpServer.isEmpty() ? "time sync disabled (cfg.ntpServer is empty)" : "not synced yet (needs a station connection)");
+          out.println("not set yet: NTP needs a station connection, the console page sets it too, or: time set <YYYY-MM-DD HH:MM:SS>");
         }
       },
-      "local time from NTP");
+      "local time and where it came from | time set <YYYY-MM-DD HH:MM:SS>");
 
   _console.addCommand(
       "reboot",
@@ -428,6 +413,9 @@ bool EspBase::setConfig(const Keys::Def& def, const String& value, String& err) 
   using Keys::Type;
   if (def.owner == Owner::Wifi) {
     return _wifi.applySetting(def.key, value, err);
+  }
+  if (def.owner == Owner::Time) {
+    return _time.applySetting(def.key, value, err);
   }
 #ifndef ESPBASE_NO_APPS
   if (def.owner == Owner::Apps) {

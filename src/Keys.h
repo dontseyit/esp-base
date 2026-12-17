@@ -23,6 +23,8 @@ constexpr const char* WifiModeKey = "wifi_mode";         // sta | ap | apsta
 constexpr const char* StaTimeout = "sta_timeout";        // ms per connect attempt
 constexpr const char* ReconnTimeout = "reconn_timeout";  // ms of retries after link loss before AP fallback, 0 = AP immediately
 constexpr const char* ApRetry = "ap_retry";              // ms between retry rounds in AP mode, 0 = never
+constexpr const char* NtpServer = "ntp_server";          // "" = no NTP
+constexpr const char* Timezone = "tz";                   // POSIX TZ string
 constexpr const char* BootApp = "boot_app";              // root app id restored by AppManager::start()
 
 constexpr size_t kMaxKeyLen = 15;  // NVS limit for keys and namespaces
@@ -40,7 +42,7 @@ enum class Type : uint8_t {
   Level,   // a LogLevel, stored as a uint8_t
 };
 // The module whose applySetting() checks, stores and applies "config set".
-enum class Owner : uint8_t { Base, Wifi, Apps };
+enum class Owner : uint8_t { Base, Wifi, Time, Apps };
 struct Def {
   const char* key;
   Type type;

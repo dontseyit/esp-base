@@ -30,7 +30,7 @@ static void test_every_slot_is_listed() {
 static void test_every_named_key_is_listed() {
   const char* const names[] = {Keys::Hostname,   Keys::ApPass,     Keys::WebPass,       Keys::LogLevelKey,
                                Keys::WifiModeKey, Keys::StaTimeout, Keys::ReconnTimeout, Keys::ApRetry,
-                               Keys::BootApp};
+                               Keys::NtpServer, Keys::Timezone, Keys::BootApp};
   for (const char* name : names) {
     TEST_ASSERT_NOT_NULL_MESSAGE(Keys::find(name), name);
   }
