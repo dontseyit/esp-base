@@ -2,9 +2,9 @@
 """Fail when the version pins across the repository disagree.
 
 The version lives in library.json, library.properties, ESPBASE_VERSION, the
-top CHANGELOG entry, and the lib_deps tag pinned in README.md, the Getting
-Started page and the Blank template. CI runs this; the release steps in
-docs/wiki/Development.md say to run it before tagging.
+top CHANGELOG entry, and the lib_deps tag pinned in README.md, the project
+setup guide and the Blank template. CI runs this; the release steps in
+CONTRIBUTING.md say to run it before tagging.
 """
 import json
 import re
@@ -30,7 +30,7 @@ def main() -> int:
         "src/EspBaseConfig.h": one(r'#define ESPBASE_VERSION "(\d+\.\d+\.\d+)"', "src/EspBaseConfig.h"),
         "CHANGELOG.md": one(r"^## \[(\d+\.\d+\.\d+)\]", "CHANGELOG.md"),
         "README.md": one(PIN, "README.md"),
-        "docs/wiki/Getting-Started.md": one(PIN, "docs/wiki/Getting-Started.md"),
+        "docs/how-to/set-up-a-project.md": one(PIN, "docs/how-to/set-up-a-project.md"),
         "examples/Blank/platformio.ini": one(PIN, "examples/Blank/platformio.ini"),
     }
     versions = set(found.values())
